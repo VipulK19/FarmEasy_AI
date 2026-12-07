@@ -6,6 +6,9 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.farmeasy.core.ml.CropDiseaseClassifier
+import com.example.farmeasy.core.ml.UnrecognizedCropImage
+import com.example.farmeasy.domain.model.CropDiseaseAnalysis
+import com.example.farmeasy.domain.model.CropImageKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,9 +22,20 @@ class CropDiseaseClassifierTest {
     private val context = instrumentation.targetContext
     private val classifier = CropDiseaseClassifier(context)
 
+    private suspend fun classifyAsset(path: String): CropDiseaseAnalysis {
+        val image = File.createTempFile("crop-", ".jpg", context.cacheDir)
+        try {
+            instrumentation.context.assets.open(path).use { input ->
+                image.outputStream().use { input.copyTo(it) }
+            }
+            return classifier.classifyImage(Uri.fromFile(image).toString())
+        } finally {
+            image.delete()
+        }
+    }
+
     @Test
     fun classifiesSampleLeaves() = runBlocking {
-        // The model misclassifies the existing overexposed TomatoHealthy4.JPG fixture as target spot.
         val samples = mapOf(
             "AppleCedarRust1.JPG" to "Apple - Cedar apple rust",
             "AppleScab2.JPG" to "Apple - Apple scab",
@@ -32,20 +46,12 @@ class CropDiseaseClassifierTest {
             "TomatoYellowCurlVirus5.JPG" to "Tomato - Tomato Yellow Leaf Curl Virus"
         )
         for ((name, expected) in samples) {
-            val image = File.createTempFile("leaf-", ".jpg", context.cacheDir)
-            try {
-                instrumentation.context.assets.open("sample_leaves/$name").use { input ->
-                    image.outputStream().use { input.copyTo(it) }
-                }
-                val result = classifier.classifyImage(Uri.fromFile(image).toString())
-                assertEquals(name, expected, result.topPrediction.conditionName)
-                val scores = (listOf(result.topPrediction) + result.alternativePredictions).map { it.confidence }
-                assertEquals(5, scores.size)
-                assertTrue(name, scores.first() >= 0.5f)
-                assertTrue(name, scores == scores.sortedDescending() && scores.sum() <= 1.001f)
-            } finally {
-                image.delete()
-            }
+            val result = classifyAsset("sample_leaves/$name")
+            assertEquals(name, expected, result.topPrediction.conditionName)
+            val scores = (listOf(result.topPrediction) + result.alternativePredictions).map { it.confidence }
+            assertEquals(5, scores.size)
+            assertTrue(name, scores.first() >= 0.65f)
+            assertTrue(name, scores == scores.sortedDescending() && scores.sum() <= 1.001f)
         }
     }
 
@@ -57,11 +63,33 @@ class CropDiseaseClassifierTest {
             bitmap.eraseColor(Color.WHITE)
             image.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             val result = runCatching { classifier.classifyImage(Uri.fromFile(image).toString()) }
-            assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-            assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("retake"))
+            assertTrue(result.exceptionOrNull() is UnrecognizedCropImage)
+            assertTrue(result.exceptionOrNull()?.message.orEmpty().startsWith("Unrecognized Object"))
         } finally {
             bitmap.recycle()
             image.delete()
         }
+    }
+
+    @Test
+    fun identifiesFruitAndVegetableWithoutDiseaseAdvice() = runBlocking {
+        for (name in listOf("Apple", "Carrot")) {
+            val result = classifyAsset("sample_produce/${name.lowercase()}.jpg")
+            assertEquals(name, result.topPrediction.conditionName)
+            assertEquals(CropImageKind.PRODUCE, result.imageKind)
+            assertTrue(result.topPrediction.chemicalTreatment.isEmpty())
+        }
+    }
+
+    @Test
+    fun rejectsUnrelatedPhoto() = runBlocking {
+        val result = runCatching { classifyAsset("sample_unknown/rocket.jpg") }
+        assertTrue(result.exceptionOrNull() is UnrecognizedCropImage)
+    }
+
+    @Test
+    fun rejectsAmbiguousTomatoLeaf() = runBlocking {
+        val result = runCatching { classifyAsset("sample_leaves/TomatoHealthy4.JPG") }
+        assertTrue(result.exceptionOrNull() is UnrecognizedCropImage)
     }
 }

@@ -2,6 +2,7 @@ package com.example.farmeasy.feature.disease
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.farmeasy.core.ml.UnrecognizedCropImage
 import com.example.farmeasy.domain.model.CropDiseaseAnalysis
 import com.example.farmeasy.domain.usecase.AnalyzeDiseaseUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,8 +80,9 @@ class DiseaseViewModel(
 
     private fun analyze() {
         val s = _uiState.value
+        if (s.isAnalyzing) return
         if (s.imageUriString.isNullOrBlank()) {
-            val msg = "Please upload a crop leaf image first to run AI diagnosis."
+            val msg = "Please select an image to identify."
             _uiState.update {
                 it.copy(
                     errorMessage = msg,
@@ -94,6 +96,7 @@ class DiseaseViewModel(
             it.copy(
                 isAnalyzing = true,
                 errorMessage = null,
+                currentAnalysis = null,
                 analysisState = AnalysisState.Loading
             )
         }
@@ -110,7 +113,7 @@ class DiseaseViewModel(
                 }
             } else {
                 val errMessage = result.exceptionOrNull()?.message ?: "Analysis could not be completed."
-                val isLowConf = errMessage.contains("Low Confidence", ignoreCase = true) || errMessage.contains("Couldn't identify confidently", ignoreCase = true)
+                val isLowConf = result.exceptionOrNull() is UnrecognizedCropImage
                 val state = if (isLowConf) AnalysisState.LowConfidence(errMessage) else AnalysisState.Error(errMessage)
 
                 _uiState.update {

@@ -60,9 +60,9 @@ data class DiseasePrediction(
     val preventiveMeasures: String = ""
 )
 
-/**
- * Crop disease analysis record
- */
+enum class CropImageKind { LEAF, PRODUCE }
+
+/** Identifies a produce item or describes a supported leaf condition. */
 data class CropDiseaseAnalysis(
     val id: String = UUID.randomUUID().toString(),
     val cropName: String,
@@ -71,7 +71,8 @@ data class CropDiseaseAnalysis(
     val alternativePredictions: List<DiseasePrediction> = emptyList(),
     val timestamp: Long = System.currentTimeMillis(),
     val isModelAvailable: Boolean = true,
-    val isDemoResult: Boolean = false
+    val isDemoResult: Boolean = false,
+    val imageKind: CropImageKind = CropImageKind.LEAF
 )
 
 /**

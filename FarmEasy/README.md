@@ -200,9 +200,19 @@ app/build/outputs/apk/debug/app-debug.apk
 
 The bundled TensorFlow Lite model is a float32 export of Ishan Madhusha's [MIT-licensed trained CNN](https://github.com/PAIshanMadusha/crop-disease-detection-cnn-model/tree/260154380e2c21a064d3c2caf122c2976b242178). The model expects raw RGB values (0–255) in a 128 × 128 image. Output indices follow the source model's 38-class order in `app/src/main/assets/crop_disease_labels.txt`.
 
-The classifier asks for another photo when the image is blank or the top score is below 50%. Scores describe the model's class ranking. Field accuracy and rejection of unsupported crops and other objects require separate validation.
+Before diagnosis, a separate MobileNetV2 classifier distinguishes 14 leaf crop types, 34 produce classes, and an unknown class. It uses ImageNet transfer learning, image augmentation, class weighting, and unrelated training examples. The produce dataset's capsicum and bell pepper folders share one label, as do corn and sweetcorn. For leaves, the two models must agree on the crop. Fruits and vegetables show an identification without triggering disease treatment or advisory.
+
+Blank photos, predictions below 65%, and predictions less than 15 percentage points ahead of the next class show **Unrecognized Object**. Unknown training samples and these thresholds reduce forced guesses. Other photographed objects can still land inside a supported class, and the model scores are not calibrated probabilities of correctness.
+
+Training code lives in `ml/train_image_router.py`. The training data directory contains `produce.zip` using the [Kaggle train/validation/test folder structure](https://www.kaggle.com/datasets/kritikseth/fruit-and-vegetable-image-recognition), `leaves/{train,test}/<crop>/<image>` sampled from the [PlantVillage color manifests](https://huggingface.co/datasets/mohanty/PlantVillage), `unknown.parquet` from the [CIFAR-10 test parquet](https://huggingface.co/datasets/uoft-cs/cifar10), and `imagenette2-160.tgz` from [Imagenette](https://github.com/fastai/imagenette). Pass the ImageNet MobileNetV2 weights for alpha 0.75 and resolution 160 (no classification head) as the second argument. The script exports the model and matching label order together and evaluates the exported model. The packaged export used up to 50 training and six validation images per original produce folder, all available produce test images, and seven training and three test images per PlantVillage condition. The script removes exact decoded duplicates across splits.
+
+For field validation, group photos by plant and capture session before splitting. Add field examples of similar leaf species, different produce varieties, mixed scenes, and unsupported plants. Compare per-class recall and false acceptance on these photos before adjusting the score and margin thresholds.
+
+In the held-out desktop checks, the exported router identified 104 of 120 produce images and rejected seven. It rejected all 800 unrelated images in the CIFAR-10 and Imagenette test sample. The complete leaf pipeline matched 86 of 114 crop-and-condition labels, abstained on 24, and gave four wrong conditions. These counts describe the sampled datasets and do not establish field accuracy.
 
 Run `./gradlew connectedDebugAndroidTest` with an Android device or emulator to exercise the packaged model using the sample leaf photos.
+
+The Android test fixtures include apple and carrot photos from the produce dataset's test split and a [public-domain SpaceX launch photo](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.rocket).
 
 ## 6. Verification and Acceptance Checklist
 

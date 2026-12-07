@@ -145,6 +145,7 @@ class DiseaseRepositoryImpl(
     override suspend fun analyzeCrop(cropName: String, imageUriString: String?): Result<CropDiseaseAnalysis> {
         return try {
             val baseAnalysis = classifier.classifyImage(imageUriString)
+            if (baseAnalysis.imageKind == CropImageKind.PRODUCE) return Result.success(baseAnalysis)
 
             var finalAnalysis = baseAnalysis
             if (groqService != null && preferencesDataStore != null) {

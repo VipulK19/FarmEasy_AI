@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.farmeasy.domain.model.CropDiseaseAnalysis
+import com.example.farmeasy.domain.model.CropImageKind
 import com.example.farmeasy.ui.components.*
 import com.example.farmeasy.ui.theme.Spacing
 import com.example.farmeasy.ui.theme.StatusWarning
@@ -40,7 +41,7 @@ fun DiseaseDetectionScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Crop Disease Detection", fontWeight = FontWeight.Bold) },
+                title = { Text("Crop Identification", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -64,7 +65,7 @@ fun DiseaseDetectionScreen(
                 .padding(Spacing.medium)
         ) {
             Text(
-                text = "Upload a clear photo of an infected leaf to automatically detect plant species and disease pathology.",
+                text = "Choose a clear photo of one leaf, fruit, or vegetable.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -88,7 +89,7 @@ fun DiseaseDetectionScreen(
                         if (uiState.imageUriString != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                         RoundedCornerShape(Spacing.cornerRadiusMedium)
                     )
-                    .clickable { galleryLauncher.launch("image/*") },
+                    .clickable(enabled = !uiState.isAnalyzing) { galleryLauncher.launch("image/*") },
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -97,19 +98,19 @@ fun DiseaseDetectionScreen(
                 ) {
                     Icon(
                         imageVector = if (uiState.imageUriString != null) Icons.Default.CheckCircle else Icons.Default.AddAPhoto,
-                        contentDescription = "Upload Leaf Photo",
+                        contentDescription = "Select crop photo",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(52.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = if (uiState.imageUriString != null) "Leaf Photo Loaded (Tap to change)" else "Tap to Select Leaf Photo from Gallery or Camera",
+                        text = if (uiState.imageUriString != null) "Photo selected (tap to change)" else "Select a photo",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (uiState.imageUriString != null) "Ready for PlantVillage CNN Model Analysis" else "Supports PNG, JPG leaf pictures",
+                        text = if (uiState.imageUriString != null) "Ready to identify" else "JPG or PNG",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -119,7 +120,7 @@ fun DiseaseDetectionScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             PrimaryButton(
-                text = "Run AI Plant Pathology Diagnosis",
+                text = "Identify image",
                 onClick = { onEvent(DiseaseUiEvent.AnalyzeClicked) },
                 enabled = uiState.imageUriString != null,
                 isLoading = uiState.isAnalyzing,
@@ -197,7 +198,7 @@ private fun DiagnosisResultSection(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "CNN DIAGNOSIS RESULT",
+                        text = if (analysis.imageKind == CropImageKind.PRODUCE) "Produce identification" else "Leaf assessment",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -233,7 +234,7 @@ private fun DiagnosisResultSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Confidence Level:", style = MaterialTheme.typography.bodyMedium)
+                Text(text = "Model score", style = MaterialTheme.typography.bodyMedium)
                 Text(
                     text = "${(analysis.topPrediction.confidence * 100).toInt()}%",
                     style = MaterialTheme.typography.titleMedium,
@@ -247,6 +248,7 @@ private fun DiagnosisResultSection(
                 progress = { analysis.topPrediction.confidence },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
             )
+            if (analysis.imageKind == CropImageKind.PRODUCE) return@Column
 
             // Top-5 Predictions List if available
             if (analysis.alternativePredictions.isNotEmpty()) {
