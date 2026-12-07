@@ -84,7 +84,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val diseaseRepository: DiseaseRepository by lazy {
-        DiseaseRepositoryImpl(diseaseClassifier, diseaseDao)
+        DiseaseRepositoryImpl(diseaseClassifier, diseaseDao, groqService, preferencesDataStore)
     }
 
     override val soilRepository: SoilRepository by lazy {

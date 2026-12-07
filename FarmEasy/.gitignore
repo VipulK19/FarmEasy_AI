@@ -15,3 +15,5 @@
 local.properties
 *.pt
 *.pth
+*.keras
+temp_model_repo/

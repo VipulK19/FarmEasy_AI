@@ -17,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.farmeasy.domain.model.CropDiseaseAnalysis
@@ -32,9 +31,6 @@ fun DiseaseDetectionScreen(
     onEvent: (DiseaseUiEvent) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    var expandedCropDropdown by remember { mutableStateOf(false) }
-    val cropList = listOf("Tomato", "Cotton", "Rice", "Wheat", "Potato", "Soybean")
-
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -67,46 +63,11 @@ fun DiseaseDetectionScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(Spacing.medium)
         ) {
-            // Instruction
             Text(
-                text = "Capture or select a clear photo of an infected leaf or stem to diagnose plant pathology.",
+                text = "Upload a clear photo of an infected leaf to automatically detect plant species and disease pathology.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Crop Selector Dropdown
-            ExposedDropdownMenuBox(
-                expanded = expandedCropDropdown,
-                onExpandedChange = { expandedCropDropdown = !expandedCropDropdown }
-            ) {
-                OutlinedTextField(
-                    value = uiState.selectedCrop,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Selected Crop Type") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCropDropdown) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    shape = RoundedCornerShape(Spacing.cornerRadiusMedium)
-                )
-                ExposedDropdownMenu(
-                    expanded = expandedCropDropdown,
-                    onDismissRequest = { expandedCropDropdown = false }
-                ) {
-                    cropList.forEach { crop ->
-                        DropdownMenuItem(
-                            text = { Text(crop) },
-                            onClick = {
-                                onEvent(DiseaseUiEvent.CropChanged(crop))
-                                expandedCropDropdown = false
-                            }
-                        )
-                    }
-                }
-            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -114,28 +75,41 @@ fun DiseaseDetectionScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
+                    .height(190.dp)
                     .clip(RoundedCornerShape(Spacing.cornerRadiusMedium))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(Spacing.cornerRadiusMedium))
+                    .background(
+                        if (uiState.imageUriString != null)
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                        else
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    )
+                    .border(
+                        1.5.dp,
+                        if (uiState.imageUriString != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        RoundedCornerShape(Spacing.cornerRadiusMedium)
+                    )
                     .clickable { galleryLauncher.launch("image/*") },
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(16.dp)
+                ) {
                     Icon(
                         imageVector = if (uiState.imageUriString != null) Icons.Default.CheckCircle else Icons.Default.AddAPhoto,
-                        contentDescription = "Upload Photo",
+                        contentDescription = "Upload Leaf Photo",
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(52.dp)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = if (uiState.imageUriString != null) "Photo Selected (Tap to change)" else "Tap to choose image from Gallery or Camera",
+                        text = if (uiState.imageUriString != null) "Leaf Photo Loaded (Tap to change)" else "Tap to Select Leaf Photo from Gallery or Camera",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "PNG, JPG up to 10MB",
+                        text = if (uiState.imageUriString != null) "Ready for PlantVillage CNN Model Analysis" else "Supports PNG, JPG leaf pictures",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -147,17 +121,31 @@ fun DiseaseDetectionScreen(
             PrimaryButton(
                 text = "Run AI Plant Pathology Diagnosis",
                 onClick = { onEvent(DiseaseUiEvent.AnalyzeClicked) },
+                enabled = uiState.imageUriString != null,
                 isLoading = uiState.isAnalyzing,
                 icon = Icons.Default.Search
             )
 
             if (uiState.errorMessage != null) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = uiState.errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(imageVector = Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = uiState.errorMessage,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             }
 
             // Current Diagnosis Result Section
@@ -209,7 +197,7 @@ private fun DiagnosisResultSection(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "DIAGNOSIS RESULT",
+                        text = "CNN DIAGNOSIS RESULT",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -259,6 +247,39 @@ private fun DiagnosisResultSection(
                 progress = { analysis.topPrediction.confidence },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
             )
+
+            // Top-5 Predictions List if available
+            if (analysis.alternativePredictions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Top Model Predictions:",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                val allPredictions = listOf(analysis.topPrediction) + analysis.alternativePredictions
+                allPredictions.take(5).forEachIndexed { idx, pred ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${idx + 1}. ${pred.conditionName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "${(pred.confidence * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 

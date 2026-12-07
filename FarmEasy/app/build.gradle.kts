@@ -46,6 +46,9 @@ android {
         compose = true
         buildConfig = true
     }
+    androidResources {
+        noCompress += setOf("tflite", "keras", "pth", "pt")
+    }
 }
 
 dependencies {

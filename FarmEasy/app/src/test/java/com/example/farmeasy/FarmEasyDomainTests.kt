@@ -206,13 +206,13 @@ class FarmEasyDomainTests {
     }
 
     @Test
-    fun analyzeDiseaseUseCase_blankCropName_returnsFailure() = runBlocking {
+    fun analyzeDiseaseUseCase_nullImageUri_returnsFailure() = runBlocking {
         val mockRepo = object : FakeDiseaseRepository() {}
         val analyzeDisease = AnalyzeDiseaseUseCase(mockRepo)
 
-        val result = analyzeDisease.analyze("  ", null)
+        val result = analyzeDisease.analyze("Tomato", null)
         assertTrue(result.isFailure)
-        assertEquals("Please specify crop name.", result.exceptionOrNull()?.message)
+        assertEquals("Please upload a crop leaf image first to run AI diagnosis.", result.exceptionOrNull()?.message)
     }
 
     @Test

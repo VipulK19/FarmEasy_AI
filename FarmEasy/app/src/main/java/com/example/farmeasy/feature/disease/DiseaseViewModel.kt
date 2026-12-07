@@ -10,17 +10,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+sealed interface AnalysisState {
+    object Idle : AnalysisState
+    object Loading : AnalysisState
+    data class Success(val analysis: CropDiseaseAnalysis) : AnalysisState
+    data class LowConfidence(val message: String) : AnalysisState
+    data class Error(val message: String) : AnalysisState
+}
+
 data class DiseaseUiState(
-    val selectedCrop: String = "Tomato",
     val imageUriString: String? = null,
     val isAnalyzing: Boolean = false,
     val currentAnalysis: CropDiseaseAnalysis? = null,
+    val analysisState: AnalysisState = AnalysisState.Idle,
     val history: List<CropDiseaseAnalysis> = emptyList(),
     val errorMessage: String? = null
 )
 
 sealed interface DiseaseUiEvent {
-    data class CropChanged(val crop: String) : DiseaseUiEvent
     data class ImageSelected(val uriString: String?) : DiseaseUiEvent
     object AnalyzeClicked : DiseaseUiEvent
     object ClearCurrentResult : DiseaseUiEvent
@@ -49,10 +56,22 @@ class DiseaseViewModel(
 
     fun onEvent(event: DiseaseUiEvent) {
         when (event) {
-            is DiseaseUiEvent.CropChanged -> _uiState.update { it.copy(selectedCrop = event.crop) }
-            is DiseaseUiEvent.ImageSelected -> _uiState.update { it.copy(imageUriString = event.uriString, errorMessage = null) }
+            is DiseaseUiEvent.ImageSelected -> _uiState.update {
+                it.copy(
+                    imageUriString = event.uriString,
+                    errorMessage = null,
+                    analysisState = AnalysisState.Idle,
+                    currentAnalysis = null
+                )
+            }
             is DiseaseUiEvent.AnalyzeClicked -> analyze()
-            is DiseaseUiEvent.ClearCurrentResult -> _uiState.update { it.copy(currentAnalysis = null, imageUriString = null) }
+            is DiseaseUiEvent.ClearCurrentResult -> _uiState.update {
+                it.copy(
+                    currentAnalysis = null,
+                    imageUriString = null,
+                    analysisState = AnalysisState.Idle
+                )
+            }
             is DiseaseUiEvent.ClearHistory -> viewModelScope.launch { analyzeDiseaseUseCase.clearHistory() }
             is DiseaseUiEvent.DismissError -> _uiState.update { it.copy(errorMessage = null) }
         }
@@ -60,16 +79,45 @@ class DiseaseViewModel(
 
     private fun analyze() {
         val s = _uiState.value
-        _uiState.update { it.copy(isAnalyzing = true, errorMessage = null) }
+        if (s.imageUriString.isNullOrBlank()) {
+            val msg = "Please upload a crop leaf image first to run AI diagnosis."
+            _uiState.update {
+                it.copy(
+                    errorMessage = msg,
+                    analysisState = AnalysisState.Error(msg)
+                )
+            }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                isAnalyzing = true,
+                errorMessage = null,
+                analysisState = AnalysisState.Loading
+            )
+        }
         viewModelScope.launch {
-            val result = analyzeDiseaseUseCase.analyze(s.selectedCrop, s.imageUriString)
+            val result = analyzeDiseaseUseCase.analyze("Auto-Detect", s.imageUriString)
             if (result.isSuccess) {
-                _uiState.update { it.copy(isAnalyzing = false, currentAnalysis = result.getOrNull()) }
-            } else {
+                val analysis = result.getOrNull()!!
                 _uiState.update {
                     it.copy(
                         isAnalyzing = false,
-                        errorMessage = result.exceptionOrNull()?.message ?: "Analysis could not be completed."
+                        currentAnalysis = analysis,
+                        analysisState = AnalysisState.Success(analysis)
+                    )
+                }
+            } else {
+                val errMessage = result.exceptionOrNull()?.message ?: "Analysis could not be completed."
+                val isLowConf = errMessage.contains("Low Confidence", ignoreCase = true) || errMessage.contains("Couldn't identify confidently", ignoreCase = true)
+                val state = if (isLowConf) AnalysisState.LowConfidence(errMessage) else AnalysisState.Error(errMessage)
+
+                _uiState.update {
+                    it.copy(
+                        isAnalyzing = false,
+                        errorMessage = errMessage,
+                        analysisState = state
                     )
                 }
             }

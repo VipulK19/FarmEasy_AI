@@ -135,19 +135,89 @@ class FarmRepositoryImpl(
 
 class DiseaseRepositoryImpl(
     private val classifier: CropDiseaseClassifier,
-    private val diseaseDao: DiseaseDao
+    private val diseaseDao: DiseaseDao,
+    private val groqService: GroqService? = null,
+    private val preferencesDataStore: PreferencesDataStore? = null
 ) : DiseaseRepository {
 
     override fun getAnalysisHistory(): Flow<List<CropDiseaseAnalysis>> = diseaseDao.historyFlow
 
     override suspend fun analyzeCrop(cropName: String, imageUriString: String?): Result<CropDiseaseAnalysis> {
         return try {
-            val analysis = classifier.classifyImage(imageUriString, cropName)
-            diseaseDao.insert(analysis)
-            Result.success(analysis)
+            val baseAnalysis = classifier.classifyImage(imageUriString, cropName)
+
+            var finalAnalysis = baseAnalysis
+            if (groqService != null && preferencesDataStore != null) {
+                try {
+                    val prefs = preferencesDataStore.preferencesFlow.first()
+                    val apiKey = prefs.groqApiKey.ifBlank { BuildConfig.GROQ_API_KEY }
+                    val detectedName = baseAnalysis.topPrediction.conditionName
+                    val confidencePct = (baseAnalysis.topPrediction.confidence * 100).toInt()
+                    val severityStr = baseAnalysis.topPrediction.severity
+                    val symptomsDesc = baseAnalysis.topPrediction.symptoms
+
+                    val prompt = """
+                        You are 'FarmEasy Google Lens Vision AI' for agriculture. An image of a crop leaf/fruit was uploaded.
+                        Our 38-class PlantVillage CNN vision model analyzed the visual pixel patterns and identified: "$detectedName" with $confidencePct% confidence and $severityStr severity.
+                        Visual Symptoms identified: $symptomsDesc.
+                        
+                        Provide a 100% dynamic, highly customized, and precise Google Lens style agronomic advisory for THIS EXACT UPLOADED PHOTO in 3 sections:
+                        BIOLOGICAL: <detailed organic bio-control, neem formulations, or beneficial microbes>
+                        CHEMICAL: <recommended fungicides or pesticides with active ingredients, exact dosage per liter of water, and safety gear>
+                        PREVENTIVE: <cultural practices, irrigation management, and crop sanitation>
+                    """.trimIndent()
+
+                    val aiResponse = groqService.getAgriculturalAdvice(
+                        prompt = prompt,
+                        language = prefs.selectedLanguage,
+                        apiKey = apiKey,
+                        supabaseEdgeFunctionUrl = if (prefs.supabaseUrl.isNotBlank()) "${prefs.supabaseUrl}/functions/v1/groq-advisory" else null
+                    )
+
+                    val text = aiResponse.text
+                    if (text.isNotBlank() && !aiResponse.isDemoResponse) {
+                        val bioAdvice = extractSection(text, "BIOLOGICAL:") ?: baseAnalysis.topPrediction.biologicalTreatment
+                        val chemAdvice = extractSection(text, "CHEMICAL:") ?: baseAnalysis.topPrediction.chemicalTreatment
+                        val prevAdvice = extractSection(text, "PREVENTIVE:") ?: baseAnalysis.topPrediction.preventiveMeasures
+
+                        val updatedPrediction = baseAnalysis.topPrediction.copy(
+                            biologicalTreatment = bioAdvice.ifBlank { baseAnalysis.topPrediction.biologicalTreatment },
+                            chemicalTreatment = chemAdvice.ifBlank { baseAnalysis.topPrediction.chemicalTreatment },
+                            preventiveMeasures = prevAdvice.ifBlank { baseAnalysis.topPrediction.preventiveMeasures }
+                        )
+                        finalAnalysis = baseAnalysis.copy(topPrediction = updatedPrediction)
+                    }
+                } catch (_: Exception) {}
+            }
+
+            diseaseDao.insert(finalAnalysis)
+            Result.success(finalAnalysis)
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun extractSection(fullText: String, header: String): String? {
+        val uppercaseText = fullText.uppercase()
+        val startIndex = uppercaseText.indexOf(header)
+        if (startIndex == -1) return null
+
+        val contentStart = startIndex + header.length
+        val knownHeaders = listOf("BIOLOGICAL:", "CHEMICAL:", "PREVENTIVE:")
+        val remainingText = uppercaseText.substring(contentStart)
+
+        var nextHeaderIndex = remainingText.length
+        for (h in knownHeaders) {
+            if (h != header) {
+                val idx = remainingText.indexOf(h)
+                if (idx in 0 until nextHeaderIndex) {
+                    nextHeaderIndex = idx
+                }
+            }
+        }
+
+        val rawSection = fullText.substring(contentStart, contentStart + nextHeaderIndex).trim()
+        return rawSection.ifBlank { null }
     }
 
     override suspend fun clearHistory(): Result<Unit> {

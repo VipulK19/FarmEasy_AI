@@ -84,10 +84,10 @@ class AnalyzeDiseaseUseCase(private val repository: DiseaseRepository) {
     fun getHistory(): Flow<List<CropDiseaseAnalysis>> = repository.getAnalysisHistory()
 
     suspend fun analyze(cropName: String, imageUri: String?): Result<CropDiseaseAnalysis> {
-        if (cropName.trim().isBlank()) {
-            return Result.failure(IllegalArgumentException("Please specify crop name."))
+        if (imageUri.isNullOrBlank()) {
+            return Result.failure(IllegalArgumentException("Please upload a crop leaf image first to run AI diagnosis."))
         }
-        return repository.analyzeCrop(cropName.trim(), imageUri)
+        return repository.analyzeCrop(cropName.ifBlank { "Auto-Detect" }, imageUri)
     }
 
     suspend fun clearHistory(): Result<Unit> = repository.clearHistory()
