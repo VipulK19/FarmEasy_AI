@@ -16,7 +16,7 @@
 **FarmEasy** is a unified mobile agricultural decision-support platform designed to empower farmers with actionable agronomic intelligence. The platform bridges the gap between field challenges and scientific expertise by offering:
 
 - **AI Agricultural Advisory:** Multilingual dialogue (English, Hindi, Marathi) powered by Groq-hosted LLMs with agronomic safety constraints.
-- **Crop Disease Detection:** Visual leaf pathology diagnostics with pathogen identification, chemical dosage guidelines, biological treatments, and cultural practices.
+- **Crop Disease Detection:** On-device leaf classification across 38 crop and condition classes, with model scores and optional agronomic guidance.
 - **Soil Health & NPK Assessment:** Algorithmic fertility scoring based on ICAR standards, generating tailored fertilizer split applications (Urea, DAP, MOP, Lime/Gypsum).
 - **Custom Canvas Visualizations:** Native Jetpack Compose Canvas implementations for 7-day temperature/rain trend curves and circular NPK fertility gauges.
 - **Government Schemes & Subsidies:** Database of verified government initiatives (PM-KISAN, PMFBY, SMAM, PMKSY) with eligibility rules, required document checklists, and official portal links.
@@ -195,6 +195,14 @@ app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ---
+
+### Crop disease model
+
+The bundled TensorFlow Lite model is a float32 export of Ishan Madhusha's [MIT-licensed trained CNN](https://github.com/PAIshanMadusha/crop-disease-detection-cnn-model/tree/260154380e2c21a064d3c2caf122c2976b242178). The model expects raw RGB values (0–255) in a 128 × 128 image. Output indices follow the source model's 38-class order in `app/src/main/assets/crop_disease_labels.txt`.
+
+The classifier asks for another photo when the image is blank or the top score is below 50%. Scores describe the model's class ranking. Field accuracy and rejection of unsupported crops and other objects require separate validation.
+
+Run `./gradlew connectedDebugAndroidTest` with an Android device or emulator to exercise the packaged model using the sample leaf photos.
 
 ## 6. Verification and Acceptance Checklist
 

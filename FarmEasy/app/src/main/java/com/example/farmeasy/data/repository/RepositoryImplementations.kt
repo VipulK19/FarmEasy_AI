@@ -144,7 +144,7 @@ class DiseaseRepositoryImpl(
 
     override suspend fun analyzeCrop(cropName: String, imageUriString: String?): Result<CropDiseaseAnalysis> {
         return try {
-            val baseAnalysis = classifier.classifyImage(imageUriString, cropName)
+            val baseAnalysis = classifier.classifyImage(imageUriString)
 
             var finalAnalysis = baseAnalysis
             if (groqService != null && preferencesDataStore != null) {
@@ -153,17 +153,13 @@ class DiseaseRepositoryImpl(
                     val apiKey = prefs.groqApiKey.ifBlank { BuildConfig.GROQ_API_KEY }
                     val detectedName = baseAnalysis.topPrediction.conditionName
                     val confidencePct = (baseAnalysis.topPrediction.confidence * 100).toInt()
-                    val severityStr = baseAnalysis.topPrediction.severity
-                    val symptomsDesc = baseAnalysis.topPrediction.symptoms
 
                     val prompt = """
-                        You are 'FarmEasy Google Lens Vision AI' for agriculture. An image of a crop leaf/fruit was uploaded.
-                        Our 38-class PlantVillage CNN vision model analyzed the visual pixel patterns and identified: "$detectedName" with $confidencePct% confidence and $severityStr severity.
-                        Visual Symptoms identified: $symptomsDesc.
-                        
-                        Provide a 100% dynamic, highly customized, and precise Google Lens style agronomic advisory for THIS EXACT UPLOADED PHOTO in 3 sections:
+                        A crop leaf classifier suggested "$detectedName" with a model score of $confidencePct%.
+
+                        Provide general agronomic guidance for this predicted condition in 3 sections. Treat the prediction as tentative and ask the grower to confirm it before applying treatments.
                         BIOLOGICAL: <detailed organic bio-control, neem formulations, or beneficial microbes>
-                        CHEMICAL: <recommended fungicides or pesticides with active ingredients, exact dosage per liter of water, and safety gear>
+                        CHEMICAL: <when to consult local agricultural extension about registered products and follow label directions>
                         PREVENTIVE: <cultural practices, irrigation management, and crop sanitation>
                     """.trimIndent()
 
