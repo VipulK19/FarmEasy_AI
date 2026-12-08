@@ -57,7 +57,8 @@ data class DiseasePrediction(
     val symptoms: String = "",
     val biologicalTreatment: String = "",
     val chemicalTreatment: String = "",
-    val preventiveMeasures: String = ""
+    val preventiveMeasures: String = "",
+    val rootCause: String = ""
 )
 
 enum class CropImageKind { LEAF, PRODUCE }

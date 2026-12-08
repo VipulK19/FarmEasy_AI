@@ -18,8 +18,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 
-class UnrecognizedCropImage : IllegalArgumentException(
-    "Unrecognized Object. Try a clear, close-up photo of one supported leaf, fruit, or vegetable."
+class UnrecognizedCropImage(reason: String = "The image could not be identified.") : IllegalArgumentException(
+    "Unrecognized Object. $reason Try a clear, close-up photo of one supported leaf, fruit, or vegetable."
 )
 
 class CropDiseaseClassifier(private val context: Context) {
@@ -32,7 +32,12 @@ class CropDiseaseClassifier(private val context: Context) {
         private const val ROUTER_CLASS_COUNT = 49
     }
 
-    private val labels by lazy { readLabels("crop_disease_labels.txt") }
+    private val labels by lazy {
+        readLabels("crop_disease_labels.txt").also { names ->
+            check(names.size == CLASS_COUNT && names.distinct().size == names.size)
+            check(names.all { it.split("___").size == 2 && "leaf:" + it.substringBefore("___") in routeLabels })
+        }
+    }
     private val routeLabels by lazy {
         readLabels("crop_image_router_labels.txt").also { names ->
             check(names.size == ROUTER_CLASS_COUNT && names.distinct().size == names.size && "unknown" in names)
@@ -69,12 +74,13 @@ class CropDiseaseClassifier(private val context: Context) {
         val bitmap = decodeImage(Uri.parse(imageUriString))
         try {
             val routes = predict(router, bitmap, ROUTER_SIZE, routeLabels.size)
-            val route = rankedScores(routes).first()
+            val ranked = rank(routes)
+            val route = ranked.first()
             val label = routeLabels[route]
             when {
-                label.startsWith("produce:") -> produceResult(imageUriString, label.substringAfter(':'), routes[route])
-                label.startsWith("leaf:") -> classifyLeaf(imageUriString, bitmap, label.substringAfter(':'))
-                else -> throw UnrecognizedCropImage()
+                label.startsWith("produce:") && accepted(routes[route], routes[ranked[1]]) -> produceResult(imageUriString, label.substringAfter(':'), routes[route])
+                label.startsWith("leaf:") && confidentLeafGroup(routes) -> classifyLeaf(imageUriString, bitmap, label.substringAfter(':'))
+                else -> throw UnrecognizedCropImage("The top image category scored ${(routes[route] * 100).toInt()}%.")
             }
         } finally {
             bitmap.recycle()
@@ -82,11 +88,15 @@ class CropDiseaseClassifier(private val context: Context) {
     }
 
     private fun classifyLeaf(imageUri: String, bitmap: Bitmap, species: String): CropDiseaseAnalysis {
-        check(labels.size == CLASS_COUNT)
         val probabilities = predict(interpreter, bitmap, INPUT_SIZE, labels.size)
-        val ranked = rankedScores(probabilities)
+        val ranked = rank(probabilities)
         val best = ranked.first()
-        if (labels[best].substringBefore("___") != species) throw UnrecognizedCropImage()
+        if (!accepted(probabilities[best], probabilities[ranked[1]])) {
+            throw UnrecognizedCropImage("The leading condition scored ${(probabilities[best] * 100).toInt()}% and was uncertain.")
+        }
+        if (labels[best].substringBefore("___") != species) {
+            throw UnrecognizedCropImage("The two models disagreed on the crop.")
+        }
         val primary = formatClassDetails(labels[best], probabilities[best])
         val alternatives = ranked.drop(1)
             .take(4)
@@ -102,14 +112,22 @@ class CropDiseaseClassifier(private val context: Context) {
         )
     }
 
-    private fun rankedScores(scores: FloatArray): List<Int> {
-        if (scores.any { !it.isFinite() || it !in 0f..1f }) throw UnrecognizedCropImage()
-        val ranked = scores.indices.sortedByDescending { scores[it] }
-        val best = scores[ranked[0]]
-        if (best < CONFIDENCE_THRESHOLD || best - scores[ranked[1]] < MINIMUM_MARGIN) {
-            throw UnrecognizedCropImage()
+    private fun accepted(best: Float, second: Float) =
+        best >= CONFIDENCE_THRESHOLD && best - second >= MINIMUM_MARGIN
+
+    private fun confidentLeafGroup(scores: FloatArray): Boolean {
+        var leafTotal = 0f
+        var otherBest = 0f
+        for (index in scores.indices) {
+            if (routeLabels[index].startsWith("leaf:")) leafTotal += scores[index]
+            else otherBest = maxOf(otherBest, scores[index])
         }
-        return ranked
+        return accepted(leafTotal, otherBest)
+    }
+
+    private fun rank(scores: FloatArray): List<Int> {
+        if (scores.any { !it.isFinite() || it !in 0f..1f }) throw UnrecognizedCropImage()
+        return scores.indices.sortedByDescending { scores[it] }
     }
 
     private fun produceResult(imageUri: String, label: String, confidence: Float): CropDiseaseAnalysis {
@@ -138,8 +156,7 @@ class CropDiseaseClassifier(private val context: Context) {
             null
         }
         options.inSampleSize = 1
-        while (minOf(options.outWidth, options.outHeight) / options.inSampleSize / 2 >= ROUTER_SIZE ||
-            maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 2048
+        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 2048
         ) {
             options.inSampleSize *= 2
         }
@@ -214,7 +231,7 @@ class CropDiseaseClassifier(private val context: Context) {
         val mites = disease.contains("mite", true)
         val greening = disease.contains("greening", true)
         val bacterial = disease.contains("bacterial", true)
-        val symptoms = when {
+        val cause = when {
             isHealthy -> "The leaf resembles healthy examples for this crop."
             mites -> "Spider mites damage leaf cells as they feed."
             greening -> "Citrus psyllids can transmit the bacteria associated with citrus greening."
@@ -248,7 +265,20 @@ class CropDiseaseClassifier(private val context: Context) {
             scientificName = "",
             confidence = confidence,
             severity = severity,
-            symptoms = symptoms,
+            rootCause = cause,
+            symptoms = when {
+                isHealthy -> "Check for uniform color and intact growth on nearby leaves."
+                mites -> "Look underneath leaves for fine webbing and pale stippling."
+                greening -> "Check for uneven blotchy mottling on either side of the midrib."
+                disease.contains("mosaic", true) -> "Look for alternating light and dark green patches and distorted growth."
+                viral -> "Look for upward curling, yellow margins and stunted new growth."
+                bacterial -> "Check for small dark spots, sometimes surrounded by yellow tissue."
+                disease.contains("rust", true) -> "Look for orange or rusty patches or raised pustules."
+                disease.contains("powdery", true) -> "Look for patches of white powdery growth."
+                disease.contains("early blight", true) -> "Check older leaves for brown spots with concentric rings."
+                disease.contains("late blight", true) -> "Look for irregular water-soaked brown lesions and pale growth on leaf undersides."
+                else -> "Compare the shape, color and distribution of spots on both sides of several leaves with a local extension guide for $disease."
+            },
             biologicalTreatment = bio,
             chemicalTreatment = chem,
             preventiveMeasures = prev

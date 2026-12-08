@@ -148,7 +148,9 @@ class DiseaseRepositoryImpl(
             if (baseAnalysis.imageKind == CropImageKind.PRODUCE) return Result.success(baseAnalysis)
 
             var finalAnalysis = baseAnalysis
-            if (groqService != null && preferencesDataStore != null) {
+            if (!baseAnalysis.topPrediction.conditionName.endsWith(" - healthy", ignoreCase = true) &&
+                groqService != null && preferencesDataStore != null
+            ) {
                 try {
                     val prefs = preferencesDataStore.preferencesFlow.first()
                     val apiKey = prefs.groqApiKey.ifBlank { BuildConfig.GROQ_API_KEY }
@@ -158,8 +160,9 @@ class DiseaseRepositoryImpl(
                     val prompt = """
                         A crop leaf classifier suggested "$detectedName" with a model score of $confidencePct%.
 
-                        Provide general agronomic guidance for this predicted condition in 4 sections. Treat the prediction as tentative and ask the grower to confirm it before applying treatments.
-                        CAUSE: <likely cause and spread; do not claim laboratory confirmation>
+                        Provide general agronomic guidance for this predicted condition in five sections using the exact English headings below, with the content in the requested language. Treat the prediction as tentative and ask the grower to confirm it before applying treatments.
+                        CAUSE: <likely cause category and agent, including water mold or pest where appropriate>
+                        SYMPTOMS: <specific visible signs the farmer can check on the plant>
                         BIOLOGICAL: <condition-specific organic management including when there is no cure>
                         CHEMICAL: <when to consult local agricultural extension about registered products and follow label directions>
                         PREVENTIVE: <cultural practices, irrigation management, and crop sanitation>
@@ -179,7 +182,8 @@ class DiseaseRepositoryImpl(
                         val prevAdvice = extractSection(text, "PREVENTIVE:") ?: baseAnalysis.topPrediction.preventiveMeasures
 
                         val updatedPrediction = baseAnalysis.topPrediction.copy(
-                            symptoms = extractSection(text, "CAUSE:") ?: baseAnalysis.topPrediction.symptoms,
+                            rootCause = extractSection(text, "CAUSE:") ?: baseAnalysis.topPrediction.rootCause,
+                            symptoms = extractSection(text, "SYMPTOMS:") ?: baseAnalysis.topPrediction.symptoms,
                             biologicalTreatment = bioAdvice.ifBlank { baseAnalysis.topPrediction.biologicalTreatment },
                             chemicalTreatment = chemAdvice.ifBlank { baseAnalysis.topPrediction.chemicalTreatment },
                             preventiveMeasures = prevAdvice.ifBlank { baseAnalysis.topPrediction.preventiveMeasures }
@@ -197,26 +201,12 @@ class DiseaseRepositoryImpl(
     }
 
     private fun extractSection(fullText: String, header: String): String? {
-        val uppercaseText = fullText.uppercase()
-        val startIndex = uppercaseText.indexOf(header)
-        if (startIndex == -1) return null
-
-        val contentStart = startIndex + header.length
-        val knownHeaders = listOf("CAUSE:", "BIOLOGICAL:", "CHEMICAL:", "PREVENTIVE:")
-        val remainingText = uppercaseText.substring(contentStart)
-
-        var nextHeaderIndex = remainingText.length
-        for (h in knownHeaders) {
-            if (h != header) {
-                val idx = remainingText.indexOf(h)
-                if (idx in 0 until nextHeaderIndex) {
-                    nextHeaderIndex = idx
-                }
-            }
-        }
-
-        val rawSection = fullText.substring(contentStart, contentStart + nextHeaderIndex).trim()
-        return rawSection.ifBlank { null }
+        val headings = Regex("(?im)^\\s*(CAUSE|SYMPTOMS|BIOLOGICAL|CHEMICAL|PREVENTIVE):")
+            .findAll(fullText).toList()
+        val index = headings.indexOfFirst { it.groupValues[1].equals(header.removeSuffix(":"), ignoreCase = true) }
+        if (index < 0) return null
+        val end = headings.getOrNull(index + 1)?.range?.first ?: fullText.length
+        return fullText.substring(headings[index].range.last + 1, end).trim().ifBlank { null }
     }
 
     override suspend fun clearHistory(): Result<Unit> {

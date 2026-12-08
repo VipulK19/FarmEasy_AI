@@ -157,6 +157,7 @@ class DiseaseDao(private val dbHelper: FarmEasyDatabaseHelper) {
                     scientificName = it.getString(it.getColumnIndexOrThrow("scientificName")) ?: "",
                     confidence = it.getFloat(it.getColumnIndexOrThrow("confidence")),
                     severity = it.getString(it.getColumnIndexOrThrow("severity")),
+                    rootCause = it.getString(it.getColumnIndexOrThrow("rootCause")) ?: "",
                     symptoms = it.getString(it.getColumnIndexOrThrow("symptoms")) ?: "",
                     biologicalTreatment = it.getString(it.getColumnIndexOrThrow("biologicalTreatment")) ?: "",
                     chemicalTreatment = it.getString(it.getColumnIndexOrThrow("chemicalTreatment")) ?: "",
@@ -188,6 +189,7 @@ class DiseaseDao(private val dbHelper: FarmEasyDatabaseHelper) {
             put("scientificName", analysis.topPrediction.scientificName)
             put("confidence", analysis.topPrediction.confidence)
             put("severity", analysis.topPrediction.severity)
+            put("rootCause", analysis.topPrediction.rootCause)
             put("symptoms", analysis.topPrediction.symptoms)
             put("biologicalTreatment", analysis.topPrediction.biologicalTreatment)
             put("chemicalTreatment", analysis.topPrediction.chemicalTreatment)

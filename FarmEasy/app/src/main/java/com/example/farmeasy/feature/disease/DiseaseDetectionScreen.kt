@@ -256,7 +256,7 @@ private fun DiagnosisResultSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Model score", style = MaterialTheme.typography.bodyMedium)
+                Text(text = "Model confidence", style = MaterialTheme.typography.bodyMedium)
                 Text(
                     text = "${(analysis.topPrediction.confidence * 100).toInt()}%",
                     style = MaterialTheme.typography.titleMedium,
@@ -307,11 +307,20 @@ private fun DiagnosisResultSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Symptoms
-            Text(text = "Condition details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (analysis.topPrediction.rootCause.isNotBlank()) {
+                Text(text = "Likely cause", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = analysis.topPrediction.rootCause, style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+            Text(text = if (analysis.topPrediction.rootCause.isBlank()) "Condition details" else "Visible signs to check", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(text = analysis.topPrediction.symptoms, style = MaterialTheme.typography.bodyMedium)
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            if (analysis.topPrediction.conditionName.endsWith(" - healthy", ignoreCase = true)) {
+                Text(text = analysis.topPrediction.preventiveMeasures, style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
 
             // Biological management
             Text(text = "Biological & Organic Treatment:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -320,7 +329,7 @@ private fun DiagnosisResultSection(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Chemical treatment
-            Text(text = "Recommended Chemical Treatment:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(text = "Chemical management", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(text = analysis.topPrediction.chemicalTreatment, style = MaterialTheme.typography.bodyMedium)
 
             Spacer(modifier = Modifier.height(12.dp))

@@ -16,7 +16,7 @@
 **FarmEasy** is a unified mobile agricultural decision-support platform designed to empower farmers with actionable agronomic intelligence. The platform bridges the gap between field challenges and scientific expertise by offering:
 
 - **AI Agricultural Advisory:** Multilingual dialogue (English, Hindi, Marathi) powered by Groq-hosted LLMs with agronomic safety constraints.
-- **Crop Disease Detection:** Visual leaf pathology diagnostics with pathogen identification, chemical dosage guidelines, biological treatments, and cultural practices.
+- **Crop Disease Detection:** On-device classification with confidence scores and healthy or uncertain outcomes. Recognized disease labels can trigger AI guidance on likely cause, visible signs, treatment and prevention. [Model evaluation and usage](FarmEasy/README.md#crop-disease-model).
 - **Soil Health & NPK Assessment:** Algorithmic fertility scoring based on ICAR standards, generating tailored fertilizer split applications (Urea, DAP, MOP, Lime/Gypsum).
 - **Custom Canvas Visualizations:** Native Jetpack Compose Canvas implementations for 7-day temperature/rain trend curves and circular NPK fertility gauges.
 - **Government Schemes & Subsidies:** Database of verified government initiatives (PM-KISAN, PMFBY, SMAM, PMKSY) with eligibility rules, required document checklists, and official portal links.

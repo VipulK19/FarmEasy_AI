@@ -10,7 +10,7 @@ import tarfile
 from zipfile import ZipFile
 
 import numpy as np
-from PIL import Image, ImageOps
+from predict_disease import load_rgb
 import pyarrow.parquet as pq
 import tensorflow as tf
 
@@ -30,10 +30,7 @@ PRODUCE_NAMES = {
 
 def pixels(data):
     try:
-        with Image.open(BytesIO(data)) as image:
-            image.draft("RGB", (SIZE * 2, SIZE * 2))
-            return np.asarray(ImageOps.exif_transpose(image).convert("RGB").resize(
-                (SIZE, SIZE), Image.Resampling.BILINEAR))
+        return load_rgb(BytesIO(data), SIZE).astype(np.uint8)
     except (OSError, ValueError):
         return None
 

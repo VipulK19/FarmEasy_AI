@@ -202,13 +202,31 @@ The bundled TensorFlow Lite model is a float32 export of Ishan Madhusha's [MIT-l
 
 Before diagnosis, a separate MobileNetV2 classifier distinguishes 14 leaf crop types, 34 produce classes, and an unknown class. It uses ImageNet transfer learning, image augmentation, class weighting, and unrelated training examples. The produce dataset's capsicum and bell pepper folders share one label, as do corn and sweetcorn. For leaves, the two models must agree on the crop. Fruits and vegetables show an identification without triggering disease treatment or advisory.
 
-Blank photos, predictions below 65%, and predictions less than 15 percentage points ahead of the next class show **Unrecognized Object**. Unknown training samples and these thresholds reduce forced guesses. Other photographed objects can still land inside a supported class, and the model scores are not calibrated probabilities of correctness.
+Uniform photos are rejected. A produce or disease prediction needs a score of at least 65% and a 15-point lead. For a top-ranked leaf route, the router sums the leaf scores, applies the same minimum and margin against the strongest non-leaf alternative, and requires its top crop to agree with the disease CNN. Unknown training samples and these thresholds reduce forced guesses. Other photographed objects can still land inside a supported class, and the model scores are not calibrated probabilities of correctness.
 
 Training code lives in `ml/train_image_router.py`. The training data directory contains `produce.zip` using the [Kaggle train/validation/test folder structure](https://www.kaggle.com/datasets/kritikseth/fruit-and-vegetable-image-recognition), `leaves/{train,test}/<crop>/<image>` sampled from the [PlantVillage color manifests](https://huggingface.co/datasets/mohanty/PlantVillage), `unknown.parquet` from the [CIFAR-10 test parquet](https://huggingface.co/datasets/uoft-cs/cifar10), and `imagenette2-160.tgz` from [Imagenette](https://github.com/fastai/imagenette). Pass the ImageNet MobileNetV2 weights for alpha 0.75 and resolution 160 (no classification head) as the second argument. The script exports the model and matching label order together and evaluates the exported model. The packaged export used up to 50 training and six validation images per original produce folder, all available produce test images, and seven training and three test images per PlantVillage condition. The script removes exact decoded duplicates across splits.
 
 For field validation, group photos by plant and capture session before splitting. Add field examples of similar leaf species, different produce varieties, mixed scenes, and unsupported plants. Compare per-class recall and false acceptance on these photos before adjusting the score and margin thresholds.
 
-In the held-out desktop checks, the exported router identified 104 of 120 produce images and rejected seven. It rejected all 800 unrelated images in the CIFAR-10 and Imagenette test sample. The complete leaf pipeline matched 86 of 114 crop-and-condition labels, abstained on 24, and gave four wrong conditions. These counts describe the sampled datasets and do not establish field accuracy.
+In the original router benchmark, the exported router identified 104 of 120 produce images and rejected seven. It rejected all 800 unrelated images in the CIFAR-10 and Imagenette test sample. A desktop comparison using the same RGB bilinear sampler and the same exported models on 114 labeled leaf photos found 89 correct, 23 abstentions and two incorrect with the previous routing rule. The current rule produced 96 correct, 16 abstentions and two incorrect. On the router's 266 training leaf photos it produced 260 correct, four abstentions and two incorrect. The original disease CNN's training membership is unknown. On the 114 test leaves, bypassing the router for a preprocessing audit gave 111 correct top-1 disease labels with raw RGB, three with RGB divided by 255, and 29 with raw BGR. These are disease-head scores before confidence filtering. These counts describe the sampled datasets and do not establish field accuracy.
+
+#### Run a prediction or train a candidate
+
+From the `FarmEasy` directory, install NumPy, Pillow and either `ai-edge-litert` or TensorFlow in the Python environment. Run the same pair of packaged models from the command line:
+
+```sh
+python ml/predict_disease.py app/src/androidTest/assets/sample_leaves/AppleScab2.JPG
+```
+
+The JSON result distinguishes disease, healthy leaves, produce and uncertain photos. Configure `GROQ_API_KEY` in the environment to automatically request likely cause, visible signs, treatment and prevention for a disease label. The request contains the predicted label. The image stays local. The Android app uses its existing Groq settings and displays built-in guidance when AI guidance is unavailable.
+
+For disease training, install TensorFlow and arrange separate plant-level splits under `data/{train,validation,test}/<label>/`, using the exact 38 folder names in `crop_disease_labels.txt`. Use a new output directory:
+
+```sh
+python ml/train_disease.py data candidate-assets
+```
+
+The trainer uses MobileNetV2 ImageNet weights, training-only augmentation, Adam with sparse categorical cross-entropy, validation-based early stopping and a lower learning rate for fine-tuning. Pass `--weights <file>` for local backbone weights. Both inference paths supply raw RGB. The candidate graph contains the MobileNetV2 rescaling layer. Training exports the disease TFLite file and its ordered labels and reports candidate and packaged disease-only top-1 scores on the same test images. In a small-data run with 228 training photos and 38 validation photos, the exported MobileNetV2 candidate recognized 79 of the 114 test leaves, compared with 111 for the packaged CNN. FarmEasy continues to ship the CNN. To deploy a validated candidate, copy both files into `app/src/main/assets` alongside the router and rerun the end-to-end fixture tests.
 
 Run `./gradlew connectedDebugAndroidTest` with an Android device or emulator to exercise the packaged model using the sample leaf photos.
 

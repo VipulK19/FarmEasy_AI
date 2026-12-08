@@ -13,7 +13,7 @@ class FarmEasyDatabaseHelper(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "farmeasy_local.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
 
         // Table names
         const val TABLE_FARMS = "farms"
@@ -70,6 +70,7 @@ class FarmEasyDatabaseHelper(context: Context) : SQLiteOpenHelper(
                 confidence REAL NOT NULL,
                 severity TEXT NOT NULL,
                 symptoms TEXT,
+                rootCause TEXT,
                 biologicalTreatment TEXT,
                 chemicalTreatment TEXT,
                 preventiveMeasures TEXT,
@@ -191,18 +192,6 @@ class FarmEasyDatabaseHelper(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Handles schema migrations
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_PREFERENCES")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_NOTIFICATIONS")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_CHAT")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_WEATHER")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_ORDERS")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_CART")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_RECOMMENDATIONS")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_SOIL_ASSESSMENT")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_DISEASE_ANALYSIS")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_CROPS")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_FARMS")
-        onCreate(db)
+        if (oldVersion < 2) db.execSQL("ALTER TABLE $TABLE_DISEASE_ANALYSIS ADD COLUMN rootCause TEXT")
     }
 }

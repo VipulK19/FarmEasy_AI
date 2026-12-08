@@ -50,6 +50,9 @@ class CropDiseaseClassifierTest {
         for ((name, expected) in samples) {
             val result = classifyAsset("sample_leaves/$name")
             assertEquals(name, expected, result.topPrediction.conditionName)
+            assertTrue(name, result.topPrediction.rootCause.isNotBlank())
+            assertTrue(name, result.topPrediction.symptoms.isNotBlank())
+            assertTrue(name, result.topPrediction.rootCause != result.topPrediction.symptoms)
             val scores = (listOf(result.topPrediction) + result.alternativePredictions).map { it.confidence }
             assertEquals(5, scores.size)
             assertTrue(name, scores.first() >= 0.65f)
