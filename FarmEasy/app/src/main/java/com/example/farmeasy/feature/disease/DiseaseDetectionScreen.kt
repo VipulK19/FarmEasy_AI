@@ -35,7 +35,17 @@ fun DiseaseDetectionScreen(
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        onEvent(DiseaseUiEvent.ImageSelected(uri?.toString()))
+        uri?.let { onEvent(DiseaseUiEvent.ImageSelected(it.toString())) }
+    }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var pending by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        pending?.let {
+            if (saved) onEvent(DiseaseUiEvent.ImageSelected(it))
+            else context.contentResolver.delete(android.net.Uri.parse(it), null, null)
+        }
+        pending = null
     }
 
     Scaffold(
@@ -72,7 +82,19 @@ fun DiseaseDetectionScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Image Selection Card
+            OutlinedButton(enabled = !uiState.isAnalyzing, onClick = {
+                try {
+                    val directory = java.io.File(context.cacheDir, "crop-photos").apply { mkdirs() }
+                    val file = java.io.File.createTempFile("crop-", ".jpg", directory)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.crop.photos", file)
+                    pending = uri.toString()
+                    camera.launch(uri)
+                } catch (e: Exception) {
+                    pending?.let { context.contentResolver.delete(android.net.Uri.parse(it), null, null) }
+                    pending = null
+                    onEvent(DiseaseUiEvent.CameraUnavailable)
+                }
+            }) { Text("Take photo") }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -104,7 +126,7 @@ fun DiseaseDetectionScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = if (uiState.imageUriString != null) "Photo selected (tap to change)" else "Select a photo",
+                        text = if (uiState.imageUriString != null) "Photo selected (tap to change)" else "Choose from gallery",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -286,7 +308,7 @@ private fun DiagnosisResultSection(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Symptoms
-            Text(text = "Visual Symptoms:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(text = "Condition details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(text = analysis.topPrediction.symptoms, style = MaterialTheme.typography.bodyMedium)
 
             Spacer(modifier = Modifier.height(12.dp))

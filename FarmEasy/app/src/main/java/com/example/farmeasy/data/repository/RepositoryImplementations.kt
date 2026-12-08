@@ -158,8 +158,9 @@ class DiseaseRepositoryImpl(
                     val prompt = """
                         A crop leaf classifier suggested "$detectedName" with a model score of $confidencePct%.
 
-                        Provide general agronomic guidance for this predicted condition in 3 sections. Treat the prediction as tentative and ask the grower to confirm it before applying treatments.
-                        BIOLOGICAL: <detailed organic bio-control, neem formulations, or beneficial microbes>
+                        Provide general agronomic guidance for this predicted condition in 4 sections. Treat the prediction as tentative and ask the grower to confirm it before applying treatments.
+                        CAUSE: <likely cause and spread; do not claim laboratory confirmation>
+                        BIOLOGICAL: <condition-specific organic management including when there is no cure>
                         CHEMICAL: <when to consult local agricultural extension about registered products and follow label directions>
                         PREVENTIVE: <cultural practices, irrigation management, and crop sanitation>
                     """.trimIndent()
@@ -178,6 +179,7 @@ class DiseaseRepositoryImpl(
                         val prevAdvice = extractSection(text, "PREVENTIVE:") ?: baseAnalysis.topPrediction.preventiveMeasures
 
                         val updatedPrediction = baseAnalysis.topPrediction.copy(
+                            symptoms = extractSection(text, "CAUSE:") ?: baseAnalysis.topPrediction.symptoms,
                             biologicalTreatment = bioAdvice.ifBlank { baseAnalysis.topPrediction.biologicalTreatment },
                             chemicalTreatment = chemAdvice.ifBlank { baseAnalysis.topPrediction.chemicalTreatment },
                             preventiveMeasures = prevAdvice.ifBlank { baseAnalysis.topPrediction.preventiveMeasures }
@@ -200,7 +202,7 @@ class DiseaseRepositoryImpl(
         if (startIndex == -1) return null
 
         val contentStart = startIndex + header.length
-        val knownHeaders = listOf("BIOLOGICAL:", "CHEMICAL:", "PREVENTIVE:")
+        val knownHeaders = listOf("CAUSE:", "BIOLOGICAL:", "CHEMICAL:", "PREVENTIVE:")
         val remainingText = uppercaseText.substring(contentStart)
 
         var nextHeaderIndex = remainingText.length

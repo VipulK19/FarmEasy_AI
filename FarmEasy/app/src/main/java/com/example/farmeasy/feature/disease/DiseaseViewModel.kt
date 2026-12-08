@@ -30,6 +30,7 @@ data class DiseaseUiState(
 
 sealed interface DiseaseUiEvent {
     data class ImageSelected(val uriString: String?) : DiseaseUiEvent
+    object CameraUnavailable : DiseaseUiEvent
     object AnalyzeClicked : DiseaseUiEvent
     object ClearCurrentResult : DiseaseUiEvent
     object ClearHistory : DiseaseUiEvent
@@ -65,6 +66,7 @@ class DiseaseViewModel(
                     currentAnalysis = null
                 )
             }
+            DiseaseUiEvent.CameraUnavailable -> _uiState.update { it.copy(errorMessage = "Camera unavailable. Choose a gallery photo or try again.") }
             is DiseaseUiEvent.AnalyzeClicked -> analyze()
             is DiseaseUiEvent.ClearCurrentResult -> _uiState.update {
                 it.copy(

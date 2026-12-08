@@ -47,7 +47,7 @@ android {
         buildConfig = true
     }
     androidResources {
-        noCompress += setOf("tflite", "keras", "pth", "pt")
+        noCompress += "tflite"
     }
 }
 
@@ -72,7 +72,7 @@ dependencies {
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.client.logging)
 
-    implementation("com.google.ai.edge.litert:litert:1.4.2")
+    implementation(libs.litert)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

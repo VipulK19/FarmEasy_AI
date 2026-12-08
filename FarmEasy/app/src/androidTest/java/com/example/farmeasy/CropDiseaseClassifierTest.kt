@@ -23,12 +23,14 @@ class CropDiseaseClassifierTest {
     private val classifier = CropDiseaseClassifier(context)
 
     private suspend fun classifyAsset(path: String): CropDiseaseAnalysis {
-        val image = File.createTempFile("crop-", ".jpg", context.cacheDir)
+        val directory = File(context.cacheDir, "crop-photos").apply { mkdirs() }
+        val image = File.createTempFile("crop-", ".jpg", directory)
         try {
             instrumentation.context.assets.open(path).use { input ->
                 image.outputStream().use { input.copyTo(it) }
             }
-            return classifier.classifyImage(Uri.fromFile(image).toString())
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.crop.photos", image)
+            return classifier.classifyImage(uri.toString())
         } finally {
             image.delete()
         }

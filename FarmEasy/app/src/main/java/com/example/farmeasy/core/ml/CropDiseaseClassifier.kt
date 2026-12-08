@@ -194,10 +194,8 @@ class CropDiseaseClassifier(private val context: Context) {
         return output.single()
     }
 
-    data class FormattedResult(
+    private data class FormattedResult(
         val cropName: String,
-        val diseaseName: String,
-        val formattedTitle: String,
         val prediction: DiseasePrediction
     )
 
@@ -212,44 +210,42 @@ class CropDiseaseClassifier(private val context: Context) {
         val formattedTitle = "$crop - $disease"
         val isHealthy = disease.contains("healthy", ignoreCase = true)
 
-        val scientificName = when {
-            disease.contains("scab", true) -> "Venturia inaequalis"
-            disease.contains("black rot", true) -> "Botryosphaeria obtusa"
-            disease.contains("cedar", true) -> "Gymnosporangium juniperi-virginianae"
-            disease.contains("rust", true) -> "Puccinia sorghi"
-            disease.contains("late blight", true) -> "Phytophthora infestans"
-            disease.contains("early blight", true) -> "Alternaria solani"
-            disease.contains("powdery", true) -> "Podosphaera spp."
-            disease.contains("yellow leaf curl", true) -> "Begomovirus (TYLCV)"
-            disease.contains("mosaic", true) -> "Tobamovirus (ToMV)"
-            disease.contains("bacterial spot", true) -> "Xanthomonas spp."
-            else -> if (isHealthy) "Normal Flora" else "Pathogen spp."
+        val viral = disease.contains("virus", true)
+        val mites = disease.contains("mite", true)
+        val greening = disease.contains("greening", true)
+        val bacterial = disease.contains("bacterial", true)
+        val symptoms = when {
+            isHealthy -> "The leaf resembles healthy examples for this crop."
+            mites -> "Spider mites damage leaf cells as they feed."
+            greening -> "Citrus psyllids can transmit the bacteria associated with citrus greening."
+            disease.contains("mosaic", true) -> "Tomato mosaic virus can spread on contaminated hands and tools."
+            viral -> "Whiteflies transmit tomato yellow leaf curl virus."
+            bacterial -> "Bacterial spot can spread through infected planting material and splashing water."
+            disease.contains("late blight", true) -> "Late blight is caused by a water mold and spreads rapidly during wet weather."
+            else -> "$disease is associated with fungal infection. Examine the plant to confirm the diagnosis."
         }
-
-        val symptoms = if (isHealthy) {
-            "The model matched this leaf to the healthy class."
-        } else {
-            "The model matched this leaf to $disease."
+        val bio = when {
+            isHealthy -> "Continue routine monitoring."
+            mites -> "Inspect leaf undersides with a hand lens and conserve predatory mites."
+            viral || greening -> "Seek confirmation and inspect nearby plants for symptoms. Infected plants have no curative spray."
+            else -> "Remove affected debris where practical and clean tools between plants."
         }
-
-        val bio = if (isHealthy) {
-            "Continue routine crop monitoring."
-        } else {
-            "Confirm the diagnosis before choosing a biological treatment."
+        val chem = when {
+            isHealthy -> "No treatment indicated by this result."
+            viral || greening -> "Pesticides cannot cure an infected plant. Consult local extension about vector management."
+            mites -> "If scouting confirms a damaging infestation, consult local extension about a crop-registered miticide."
+            else -> "Confirm the disease before using a product registered for $crop and $disease. Follow the local label."
         }
-
-        val chem = if (isHealthy) {
-            "No chemical fungicide or pesticide required."
-        } else {
-            "Consult local agricultural extension for crop-specific treatment after confirming the diagnosis."
+        val prev = when {
+            viral || greening -> "Start with certified clean planting material and monitor neighboring plants."
+            mites -> "Scout regularly in hot, dry weather and avoid unnecessary broad-spectrum insecticides."
+            else -> "Inspect new growth regularly, clean tools, and avoid prolonged leaf wetness."
         }
-
-        val prev = "Maintain proper plant spacing, ensure field drainage, and practice regular crop rotation."
         val severity = if (isHealthy) "Healthy / No Infection" else "Severity not assessed"
 
         val prediction = DiseasePrediction(
             conditionName = formattedTitle,
-            scientificName = scientificName,
+            scientificName = "",
             confidence = confidence,
             severity = severity,
             symptoms = symptoms,
@@ -258,6 +254,6 @@ class CropDiseaseClassifier(private val context: Context) {
             preventiveMeasures = prev
         )
 
-        return FormattedResult(cropName = crop, diseaseName = disease, formattedTitle = formattedTitle, prediction = prediction)
+        return FormattedResult(cropName = crop, prediction = prediction)
     }
 }

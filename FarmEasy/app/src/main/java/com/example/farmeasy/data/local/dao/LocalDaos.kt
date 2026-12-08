@@ -144,7 +144,7 @@ class DiseaseDao(private val dbHelper: FarmEasyDatabaseHelper) {
         val cursor = db.query(
             FarmEasyDatabaseHelper.TABLE_DISEASE_ANALYSIS,
             null,
-            null,
+            "isModelAvailable = 1 AND isDemoResult = 0",
             null,
             null,
             null,
