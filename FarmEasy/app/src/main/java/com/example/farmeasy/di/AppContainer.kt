@@ -10,7 +10,6 @@ import com.example.farmeasy.data.local.PreferencesDataStore
 import com.example.farmeasy.data.local.dao.*
 import com.example.farmeasy.data.remote.KtorClientProvider
 import com.example.farmeasy.data.remote.groq.GroqService
-import com.example.farmeasy.data.remote.supabase.SupabaseAuthService
 import com.example.farmeasy.data.remote.weather.OpenMeteoService
 import com.example.farmeasy.data.repository.*
 import com.example.farmeasy.domain.repository.*
@@ -46,9 +45,14 @@ interface AppContainer {
     val manageMarketplaceUseCase: ManageMarketplaceUseCase
 }
 
-class DefaultAppContainer(private val context: Context) : AppContainer {
+class DefaultAppContainer(
+    private val context: Context,
+    override val authRepository: AuthRepositoryImpl,
+    databaseName: String,
+    isDemo: Boolean
+) : AppContainer {
 
-    private val dbHelper = FarmEasyDatabaseHelper(context)
+    private val dbHelper = FarmEasyDatabaseHelper(context, databaseName)
     private val httpClient = KtorClientProvider.client
 
     // DAOs
@@ -62,9 +66,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     private val preferencesDataStore = PreferencesDataStore(context)
 
     // Remote Services
-    private val supabaseAuthService = SupabaseAuthService(httpClient)
     private val openMeteoService = OpenMeteoService(httpClient)
-    private val groqService = GroqService(httpClient)
+    private val groqService = GroqService(httpClient, authRepository)
 
     // ML engines
     private val diseaseClassifier = CropDiseaseClassifier(context)
@@ -75,12 +78,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val audioSpeechManager: AudioSpeechManager by lazy { AudioSpeechManager(context) }
 
     // Repositories
-    override val authRepository: AuthRepository by lazy {
-        AuthRepositoryImpl(supabaseAuthService, preferencesDataStore)
-    }
-
     override val farmRepository: FarmRepository by lazy {
-        FarmRepositoryImpl(farmDao, cropDao)
+        if (isDemo) FarmRepositoryImpl(farmDao, cropDao)
+        else CloudFarmRepository(authRepository, httpClient, authRepository.projectNamespace,
+            com.example.farmeasy.BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     }
 
     override val diseaseRepository: DiseaseRepository by lazy {

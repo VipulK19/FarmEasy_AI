@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class FarmUiState(
@@ -17,9 +18,11 @@ data class FarmUiState(
     val cropsForSelectedFarm: List<Crop> = emptyList(),
     // Form fields for Add/Edit Farm
     val farmNameInput: String = "",
-    val farmAreaInput: String = "2.5",
+    val farmAreaInput: String = "",
     val soilTypeInput: String = "Medium Black Soil",
-    val locationNameInput: String = "Plot 1",
+    val locationNameInput: String = "",
+    val latitudeInput: String = "",
+    val longitudeInput: String = "",
     val isSaveSuccess: Boolean = false,
     // Add Crop Modal
     val showAddCropDialog: Boolean = false,
@@ -39,6 +42,8 @@ sealed interface FarmUiEvent {
     data class FarmAreaChanged(val area: String) : FarmUiEvent
     data class SoilTypeChanged(val type: String) : FarmUiEvent
     data class LocationChanged(val location: String) : FarmUiEvent
+    data class LatitudeChanged(val value: String) : FarmUiEvent
+    data class LongitudeChanged(val value: String) : FarmUiEvent
     object SaveFarm : FarmUiEvent
     object ResetSaveState : FarmUiEvent
     data class ConfirmDeleteFarm(val farm: Farm) : FarmUiEvent
@@ -65,6 +70,9 @@ class FarmViewModel(
     private val _uiState = MutableStateFlow(FarmUiState())
     val uiState: StateFlow<FarmUiState> = _uiState.asStateFlow()
 
+    private var cropCollection: Job? = null
+    private var observedFarmId: String? = null
+
     init {
         loadFarms()
     }
@@ -75,16 +83,21 @@ class FarmViewModel(
                 _uiState.update {
                     it.copy(
                         farms = farms,
-                        selectedFarm = it.selectedFarm ?: farms.firstOrNull()
+                        selectedFarm = farms.firstOrNull { farm -> farm.id == it.selectedFarm?.id } ?: farms.firstOrNull()
                     )
                 }
-                _uiState.value.selectedFarm?.let { loadCropsForFarm(it.id) }
+                loadCropsForFarm(_uiState.value.selectedFarm?.id)
             }
         }
     }
 
-    private fun loadCropsForFarm(farmId: String) {
-        viewModelScope.launch {
+    private fun loadCropsForFarm(farmId: String?) {
+        if (observedFarmId == farmId) return
+        observedFarmId = farmId
+        cropCollection?.cancel()
+        _uiState.update { it.copy(cropsForSelectedFarm = emptyList()) }
+        if (farmId == null) return
+        cropCollection = viewModelScope.launch {
             manageFarmUseCase.getCrops(farmId).collect { crops ->
                 _uiState.update { it.copy(cropsForSelectedFarm = crops) }
             }
@@ -102,6 +115,8 @@ class FarmViewModel(
             is FarmUiEvent.SoilTypeChanged -> _uiState.update { it.copy(soilTypeInput = event.type) }
             is FarmUiEvent.LocationChanged -> _uiState.update { it.copy(locationNameInput = event.location) }
 
+            is FarmUiEvent.LatitudeChanged -> _uiState.update { it.copy(latitudeInput = event.value, errorMessage = null) }
+            is FarmUiEvent.LongitudeChanged -> _uiState.update { it.copy(longitudeInput = event.value, errorMessage = null) }
             is FarmUiEvent.SaveFarm -> saveFarm()
             is FarmUiEvent.ResetSaveState -> _uiState.update { it.copy(isSaveSuccess = false) }
             is FarmUiEvent.ConfirmDeleteFarm -> _uiState.update { it.copy(farmToDelete = event.farm) }
@@ -130,8 +145,17 @@ class FarmViewModel(
             _uiState.update { it.copy(errorMessage = "Farm name cannot be empty.") }
             return
         }
-        if (area == null || area <= 0.0) {
-            _uiState.update { it.copy(errorMessage = "Acreage must be a number greater than zero.") }
+        if (area == null || !area.isFinite() || area <= 0.0 || area > 9999.99) {
+            _uiState.update { it.copy(errorMessage = "Enter acreage between 0.01 and 9999.99 acres.") }
+            return
+        }
+
+        val latitude = s.latitudeInput.toDoubleOrNull()
+        val longitude = s.longitudeInput.toDoubleOrNull()
+        if (s.locationNameInput.isBlank() || latitude == null || longitude == null ||
+            latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+        ) {
+            _uiState.update { it.copy(errorMessage = "Enter a location name and valid farm coordinates.") }
             return
         }
 
@@ -139,7 +163,8 @@ class FarmViewModel(
             name = s.farmNameInput.trim(),
             areaInAcres = area,
             soilType = s.soilTypeInput,
-            locationName = s.locationNameInput.ifBlank { "Parcel" }
+            locationName = s.locationNameInput.trim(),
+            latitude = latitude, longitude = longitude
         )
 
         viewModelScope.launch {
@@ -163,8 +188,8 @@ class FarmViewModel(
     private fun deleteFarm() {
         val farm = _uiState.value.farmToDelete ?: return
         viewModelScope.launch {
-            manageFarmUseCase.deleteFarm(farm.id)
-            _uiState.update { it.copy(farmToDelete = null, selectedFarm = null) }
+            val result = manageFarmUseCase.deleteFarm(farm.id)
+            _uiState.update { it.copy(farmToDelete = null, errorMessage = result.exceptionOrNull()?.message) }
         }
     }
 
@@ -185,7 +210,11 @@ class FarmViewModel(
         )
 
         viewModelScope.launch {
-            manageFarmUseCase.saveCrop(crop)
+            val result = manageFarmUseCase.saveCrop(crop)
+            if (result.isFailure) {
+                _uiState.update { it.copy(errorMessage = result.exceptionOrNull()?.message) }
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     showAddCropDialog = false,

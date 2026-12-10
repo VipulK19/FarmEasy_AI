@@ -1,112 +1,121 @@
 package com.example.farmeasy.data.remote.supabase
 
 import com.example.farmeasy.domain.model.Farmer
+import com.example.farmeasy.domain.model.RegionContext
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
+import io.ktor.client.request.*
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
 
 @Serializable
-data class SupabaseAuthRequest(
-    val email: String,
-    val password: String,
-    val data: Map<String, String>? = null
-)
+data class SupabaseUser(val id: String, val phone: String)
 
 @Serializable
-data class SupabaseAuthResponse(
-    @SerialName("access_token") val accessToken: String? = null,
-    val user: SupabaseUserDto? = null
+data class SupabaseSession(
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("refresh_token") val refreshToken: String,
+    @SerialName("expires_in") val expiresIn: Long,
+    val user: SupabaseUser
 )
 
-@Serializable
-data class SupabaseUserDto(
-    val id: String,
-    val email: String? = null,
-    @SerialName("user_metadata") val userMetadata: Map<String, String>? = null
-)
+internal class SupabaseRequestException(val status: Int, message: String) : IllegalStateException(message)
 
-class SupabaseAuthService(private val client: HttpClient) {
+class SupabaseAuthService(private val client: HttpClient, url: String, private val key: String) {
+    private val baseUrl = url.trimEnd('/')
+    val configured = Regex("https://[A-Za-z0-9.-]+(?::[0-9]+)?").matches(baseUrl) &&
+        key.isNotBlank() && !key.startsWith("sb_secret_")
+    val projectNamespace get() = baseUrl
 
-    suspend fun signUp(
-        farmer: Farmer,
-        password: String,
-        supabaseUrl: String,
-        anonKey: String
-    ): Result<Farmer> {
-        if (supabaseUrl.isBlank() || anonKey.isBlank()) {
-            return Result.failure(IllegalStateException("Supabase URL or Anon Key not configured in App Settings."))
-        }
+    private fun HttpRequestBuilder.headersFor(token: String?) {
+        header("apikey", key)
+        if (token != null) bearerAuth(token)
+    }
 
-        return try {
-            val endpoint = "$supabaseUrl/auth/v1/signup"
-            val email = if (farmer.email.isNotBlank()) farmer.email else "${farmer.phone}@farmeasy.app"
-            val response: SupabaseAuthResponse = client.post(endpoint) {
-                contentType(ContentType.Application.Json)
-                header("apikey", anonKey)
-                header("Authorization", "Bearer $anonKey")
-                setBody(
-                    SupabaseAuthRequest(
-                        email = email,
-                        password = password,
-                        data = mapOf(
-                            "name" to farmer.name,
-                            "phone" to farmer.phone,
-                            "state" to farmer.state,
-                            "district" to farmer.district,
-                            "language" to farmer.preferredLanguage
-                        )
-                    )
-                )
-            }.body()
-
-            val uid = response.user?.id ?: farmer.id
-            Result.success(farmer.copy(id = uid, isDemoUser = false))
-        } catch (e: Exception) {
-            Result.failure(e)
+    private suspend fun request(path: String, body: JsonObject, token: String? = null): HttpResponse {
+        check(configured) { "Configure the Supabase project URL and publishable key to sign in." }
+        return client.post(baseUrl + path) {
+            headersFor(token)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.also { response ->
+            if (!response.status.isSuccess()) {
+                val message = when (response.status.value) {
+                    429 -> "Too many requests. Wait before trying again."
+                    400, 401, 403, 422 -> if (path.endsWith("/verify")) "The code is invalid or expired." else "The server rejected this request."
+                    else -> "The server could not complete the request. Try again."
+                }
+                throw SupabaseRequestException(response.status.value, message)
+            }
         }
     }
 
-    suspend fun signIn(
-        emailOrPhone: String,
-        password: String,
-        supabaseUrl: String,
-        anonKey: String
-    ): Result<Farmer> {
-        if (supabaseUrl.isBlank() || anonKey.isBlank()) {
-            return Result.failure(IllegalStateException("Supabase URL or Anon Key not configured in App Settings."))
-        }
+    suspend fun sendOtp(phone: String) {
+        request("/auth/v1/otp", buildJsonObject {
+            put("phone", phone)
+            put("create_user", true)
+            put("channel", "sms")
+        })
+    }
 
-        return try {
-            val endpoint = "$supabaseUrl/auth/v1/token?grant_type=password"
-            val email = if (emailOrPhone.contains("@")) emailOrPhone else "$emailOrPhone@farmeasy.app"
-            val response: SupabaseAuthResponse = client.post(endpoint) {
-                contentType(ContentType.Application.Json)
-                header("apikey", anonKey)
-                header("Authorization", "Bearer $anonKey")
-                setBody(SupabaseAuthRequest(email = email, password = password))
-            }.body()
+    suspend fun verify(phone: String, code: String): SupabaseSession =
+        request("/auth/v1/verify", buildJsonObject {
+            put("phone", phone)
+            put("token", code)
+            put("type", "sms")
+        }).body()
 
-            val uid = response.user?.id ?: "supabase_user_id"
-            val metadata = response.user?.userMetadata ?: emptyMap()
-            val farmer = Farmer(
-                id = uid,
-                name = metadata["name"] ?: "Verified Farmer",
-                phone = metadata["phone"] ?: emailOrPhone,
-                email = email,
-                state = metadata["state"] ?: "Maharashtra",
-                district = metadata["district"] ?: "Pune",
-                preferredLanguage = metadata["language"] ?: "English",
-                isDemoUser = false
-            )
-            Result.success(farmer)
-        } catch (e: Exception) {
-            Result.failure(e)
+    suspend fun refresh(refreshToken: String): SupabaseSession =
+        request("/auth/v1/token?grant_type=refresh_token", buildJsonObject {
+            put("refresh_token", refreshToken)
+        }).body()
+
+    suspend fun logout(token: String) {
+        request("/auth/v1/logout?scope=local", buildJsonObject {}, token)
+    }
+
+    suspend fun profile(session: SupabaseSession): Farmer? {
+        val response = client.get("$baseUrl/rest/v1/farmers") {
+            headersFor(session.accessToken)
+            parameter("id", "eq.${session.user.id}")
+            parameter("select", "*")
         }
+        if (!response.status.isSuccess()) throw SupabaseRequestException(response.status.value, "Could not load your profile.")
+        return response.body<List<ProfileRow>>().singleOrNull()?.toFarmer()
+    }
+
+    suspend fun saveProfile(token: String, farmer: Farmer): Farmer {
+        val region = requireNotNull(farmer.region)
+        return request("/rest/v1/rpc/save_my_profile", buildJsonObject {
+            put("full_name", farmer.name)
+            put("home_state", region.state)
+            put("home_district", region.district)
+            put("home_taluka", region.taluka)
+            put("home_locality", region.locality)
+            put("home_pin", region.pinCode)
+            put("language", farmer.preferredLanguage)
+            put("home_latitude", region.latitude?.let(::JsonPrimitive) ?: JsonNull)
+            put("home_longitude", region.longitude?.let(::JsonPrimitive) ?: JsonNull)
+        }, token).body<ProfileRow>().toFarmer() ?: error("The saved profile is incomplete.")
+    }
+}
+
+@Serializable
+private data class ProfileRow(
+    val id: String, val name: String, val phone: String, val email: String? = null,
+    val state: String?, val district: String?, val country: String?,
+    val taluka: String?, val locality: String?, @SerialName("pin_code") val pinCode: String?,
+    val latitude: Double?, val longitude: Double?,
+    @SerialName("time_zone") val timeZone: String?,
+    @SerialName("preferred_language") val language: String?
+) {
+    fun toFarmer(): Farmer? {
+        if (listOf(state, district, country, taluka, locality, pinCode, timeZone).any { it.isNullOrBlank() }) return null
+        val region = RegionContext(country.orEmpty(), state.orEmpty(), district.orEmpty(),
+            taluka.orEmpty(), locality.orEmpty(), pinCode.orEmpty(), latitude, longitude, timeZone.orEmpty())
+        return Farmer(id, name, phone, email.orEmpty(), region.state, region.district, language ?: "English", region = region)
     }
 }

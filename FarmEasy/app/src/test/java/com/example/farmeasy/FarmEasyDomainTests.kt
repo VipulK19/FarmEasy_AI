@@ -2,6 +2,7 @@ package com.example.farmeasy
 
 import com.example.farmeasy.core.ml.SoilRecommendationEngine
 import com.example.farmeasy.data.sample.SampleData
+import com.example.farmeasy.data.repository.indianMobileNumber
 import com.example.farmeasy.domain.model.*
 import com.example.farmeasy.domain.repository.AuthRepository
 import com.example.farmeasy.domain.repository.FarmRepository
@@ -226,19 +227,14 @@ class FarmEasyDomainTests {
     }
 
     @Test
-    fun groqService_liveApiKey_returnsDynamicAdvice() = runBlocking {
-        val client = com.example.farmeasy.data.remote.KtorClientProvider.client
-        val groqService = com.example.farmeasy.data.remote.groq.GroqService(client)
-        val apiKey = com.example.farmeasy.BuildConfig.GROQ_API_KEY
-        val response = groqService.getAgriculturalAdvice(
-            prompt = "What is the best fertilizer dose for wheat at tillering stage in Pune?",
-            language = "English",
-            apiKey = apiKey,
-            supabaseEdgeFunctionUrl = null
-        )
-        assertNotNull(response)
-        assertTrue(response.text.isNotBlank())
-        assertFalse("Expected live response from Groq API", response.isDemoResponse)
+    fun indianMobileNumber_validPhoneNormalizesAndInvalidInputIsRejected() {
+        val normalize = ::indianMobileNumber
+        assertEquals("+919876543210", normalize("98765 43210"))
+        assertEquals("+919876543210", normalize("+91 (98765)-43210"))
+        assertEquals("+919876543210", normalize("919876543210"))
+        assertNull(normalize("+44 9876543210"))
+        assertNull(normalize("1234567890"))
+        assertNull(normalize("9876543210@example.com"))
     }
 
     @Test

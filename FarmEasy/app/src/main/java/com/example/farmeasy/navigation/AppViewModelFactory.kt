@@ -71,7 +71,7 @@ class AppViewModelFactory(
                 MarketplaceViewModel(appContainer.manageMarketplaceUseCase) as T
 
             modelClass.isAssignableFrom(WeatherViewModel::class.java) ->
-                WeatherViewModel(appContainer.getWeatherUseCase) as T
+                WeatherViewModel(appContainer.getWeatherUseCase, appContainer.authRepository) as T
 
             modelClass.isAssignableFrom(VoiceViewModel::class.java) ->
                 VoiceViewModel(

@@ -1,6 +1,5 @@
 package com.example.farmeasy.domain.model
 
-import com.example.farmeasy.BuildConfig
 import java.util.UUID
 
 /**
@@ -15,7 +14,20 @@ data class Farmer(
     val district: String = "Pune",
     val preferredLanguage: String = "English", // English, Hindi, Marathi
     val preferredCrops: List<String> = emptyList(),
-    val isDemoUser: Boolean = false
+    val isDemoUser: Boolean = false,
+    val region: RegionContext? = null
+)
+
+data class RegionContext(
+    val country: String,
+    val state: String,
+    val district: String,
+    val taluka: String,
+    val locality: String,
+    val pinCode: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val timeZone: String
 )
 
 /**
@@ -276,5 +288,5 @@ data class UserPreferences(
     val isDemoModeActive: Boolean = true,
     val supabaseUrl: String = "",
     val supabaseAnonKey: String = "",
-    val groqApiKey: String = BuildConfig.GROQ_API_KEY
+    val groqApiKey: String = ""
 )

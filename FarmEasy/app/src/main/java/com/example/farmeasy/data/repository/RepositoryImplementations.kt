@@ -1,12 +1,10 @@
 package com.example.farmeasy.data.repository
 
-import com.example.farmeasy.BuildConfig
 import com.example.farmeasy.core.ml.CropDiseaseClassifier
 import com.example.farmeasy.core.ml.SoilRecommendationEngine
 import com.example.farmeasy.data.local.PreferencesDataStore
 import com.example.farmeasy.data.local.dao.*
 import com.example.farmeasy.data.remote.groq.GroqService
-import com.example.farmeasy.data.remote.supabase.SupabaseAuthService
 import com.example.farmeasy.data.remote.weather.OpenMeteoService
 import com.example.farmeasy.data.sample.SampleData
 import com.example.farmeasy.domain.model.*
@@ -15,69 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlin.math.*
-
-class AuthRepositoryImpl(
-    private val supabaseAuthService: SupabaseAuthService,
-    private val preferencesDataStore: PreferencesDataStore
-) : AuthRepository {
-    private val currentFarmerFlow = MutableStateFlow<Farmer?>(null)
-
-    init {
-        // Initial setup with Demo Farmer
-        currentFarmerFlow.value = SampleData.sampleFarmer
-    }
-
-    override fun getCurrentFarmer(): Flow<Farmer?> = currentFarmerFlow
-
-    override suspend fun login(phoneOrEmail: String, password: String): Result<Farmer> {
-        val prefs = preferencesDataStore.preferencesFlow.first()
-        if (prefs.supabaseUrl.isNotBlank() && prefs.supabaseAnonKey.isNotBlank()) {
-            val result = supabaseAuthService.signIn(phoneOrEmail, password, prefs.supabaseUrl, prefs.supabaseAnonKey)
-            if (result.isSuccess) {
-                currentFarmerFlow.value = result.getOrNull()
-                return result
-            }
-        }
-        // Fallback demo login
-        val demoFarmer = SampleData.sampleFarmer.copy(
-            phone = phoneOrEmail,
-            email = if (phoneOrEmail.contains("@")) phoneOrEmail else "farmer@farmeasy.demo",
-            isDemoUser = true
-        )
-        currentFarmerFlow.value = demoFarmer
-        return Result.success(demoFarmer)
-    }
-
-    override suspend fun register(farmer: Farmer, password: String): Result<Farmer> {
-        val prefs = preferencesDataStore.preferencesFlow.first()
-        if (prefs.supabaseUrl.isNotBlank() && prefs.supabaseAnonKey.isNotBlank()) {
-            val result = supabaseAuthService.signUp(farmer, password, prefs.supabaseUrl, prefs.supabaseAnonKey)
-            if (result.isSuccess) {
-                currentFarmerFlow.value = result.getOrNull()
-                return result
-            }
-        }
-        val demoUser = farmer.copy(isDemoUser = true)
-        currentFarmerFlow.value = demoUser
-        return Result.success(demoUser)
-    }
-
-    override suspend fun logout(): Result<Unit> {
-        currentFarmerFlow.value = null
-        return Result.success(Unit)
-    }
-
-    override suspend fun loginAsDemoFarmer(): Farmer {
-        val farmer = SampleData.sampleFarmer
-        currentFarmerFlow.value = farmer
-        return farmer
-    }
-
-    override suspend fun updateProfile(farmer: Farmer): Result<Farmer> {
-        currentFarmerFlow.value = farmer
-        return Result.success(farmer)
-    }
-}
+import kotlinx.coroutines.sync.withLock
 
 class FarmRepositoryImpl(
     private val farmDao: FarmDao,
@@ -153,7 +89,6 @@ class DiseaseRepositoryImpl(
             ) {
                 try {
                     val prefs = preferencesDataStore.preferencesFlow.first()
-                    val apiKey = prefs.groqApiKey.ifBlank { BuildConfig.GROQ_API_KEY }
                     val detectedName = baseAnalysis.topPrediction.conditionName
                     val confidencePct = (baseAnalysis.topPrediction.confidence * 100).toInt()
 
@@ -170,9 +105,7 @@ class DiseaseRepositoryImpl(
 
                     val aiResponse = groqService.getAgriculturalAdvice(
                         prompt = prompt,
-                        language = prefs.selectedLanguage,
-                        apiKey = apiKey,
-                        supabaseEdgeFunctionUrl = if (prefs.supabaseUrl.isNotBlank()) "${prefs.supabaseUrl}/functions/v1/groq-advisory" else null
+                        language = prefs.selectedLanguage
                     )
 
                     val text = aiResponse.text
@@ -250,13 +183,10 @@ class RecommendationRepositoryImpl(
         if (groqService != null && preferencesDataStore != null) {
             try {
                 val prefs = preferencesDataStore.preferencesFlow.first()
-                val apiKey = prefs.groqApiKey.ifBlank { BuildConfig.GROQ_API_KEY }
                 val prompt = "Provide 3 short prioritized seasonal agricultural field advisory recommendations for Indian farmers in format Category|Title|Action|Rationale|Safety. Example: Disease|Leaf Spot|Spray Hexaconazole|Moist weather|Wear gloves"
                 val response = groqService.getAgriculturalAdvice(
                     prompt = prompt,
-                    language = prefs.selectedLanguage,
-                    apiKey = apiKey,
-                    supabaseEdgeFunctionUrl = if (prefs.supabaseUrl.isNotBlank()) "${prefs.supabaseUrl}/functions/v1/groq-advisory" else null
+                    language = prefs.selectedLanguage
                 )
                 if (response.text.isNotBlank() && !response.isDemoResponse) {
                     val lines = response.text.lines().filter { it.contains("|") }
@@ -380,54 +310,35 @@ class MarketplaceRepositoryImpl(
 
     override fun getOrders(): Flow<List<Order>> = ordersFlow
 
-    override suspend fun placeOrder(deliveryAddress: String): Result<Order> {
-        val items = cartDao.cartFlow.first()
-        if (items.isEmpty()) {
-            return Result.failure(IllegalStateException("Cart is empty."))
-        }
-        val total = items.sumOf { it.subtotal }
-        val order = Order(
-            items = items,
-            totalAmount = total,
-            status = "Confirmed",
-            deliveryAddress = deliveryAddress
-        )
-        ordersFlow.value = listOf(order) + ordersFlow.value
-        cartDao.clear()
-        return Result.success(order)
-    }
+    override suspend fun placeOrder(deliveryAddress: String): Result<Order> =
+        Result.failure(IllegalStateException("Online checkout is unavailable until seller fulfillment and payment verification are configured."))
+
 }
 
 class WeatherRepositoryImpl(
     private val openMeteoService: OpenMeteoService
 ) : WeatherRepository {
-    private val weatherFlow = MutableStateFlow(
-        WeatherReport(
-            locationName = "Pune, Maharashtra",
-            temperatureCelsius = 28.5,
-            humidityPercent = 54,
-            windSpeedKmh = 12.0,
-            conditionDescription = "Partly Cloudy",
-            precipitationMm = 0.0,
-            advisoryNotice = "Weather conditions favorable for field operations.",
-            forecast = emptyList(),
-            lastUpdated = System.currentTimeMillis(),
-            isCached = true
-        )
-    )
+    private val weatherFlow = MutableStateFlow(WeatherReport(locationName = "", lastUpdated = 0))
+    private val weatherLock = kotlinx.coroutines.sync.Mutex()
+    private val cache = mutableMapOf<Pair<Double, Double>, WeatherReport>()
 
     override fun getWeather(): Flow<WeatherReport> = weatherFlow
 
     override suspend fun refreshWeather(latitude: Double, longitude: Double): Result<WeatherReport> {
-        return try {
-            val fresh = openMeteoService.fetchWeather(latitude, longitude)
-            weatherFlow.value = fresh
-            Result.success(fresh)
-        } catch (e: Exception) {
-            // Return cached version on failure
-            val cached = weatherFlow.value.copy(isCached = true)
-            weatherFlow.value = cached
-            Result.success(cached)
+        return weatherLock.withLock {
+            val location = latitude to longitude
+            weatherFlow.value = cache[location]?.copy(isCached = true)
+                ?: WeatherReport(locationName = "", lastUpdated = 0)
+            try {
+                val fresh = openMeteoService.fetchWeather(latitude, longitude)
+                cache[location] = fresh
+                weatherFlow.value = fresh
+                Result.success(fresh)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Result.failure(failure)
+            }
         }
     }
 }
@@ -449,18 +360,15 @@ class ChatRepositoryImpl(
         )
         chatDao.insert(userMsg)
 
-        val prefs = preferencesDataStore.preferencesFlow.first()
-        val edgeUrl = if (prefs.supabaseUrl.isNotBlank()) "${prefs.supabaseUrl}/functions/v1/groq-advisory" else null
-        val apiKey = prefs.groqApiKey.ifBlank { BuildConfig.GROQ_API_KEY }
-        val response = groqService.getAgriculturalAdvice(
-            prompt = prompt,
-            language = language,
-            apiKey = apiKey,
-            supabaseEdgeFunctionUrl = edgeUrl
-        )
-
-        chatDao.insert(response)
-        return Result.success(response)
+        return try {
+            val response = groqService.getAgriculturalAdvice(prompt, language)
+            chatDao.insert(response)
+            Result.success(response)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(IllegalStateException("AI guidance is currently unavailable. Please retry.", error))
+        }
     }
 
     override suspend fun clearChat(): Result<Unit> {

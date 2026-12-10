@@ -20,7 +20,10 @@ data class ProfileUiState(
     val supabaseAnonKeyInput: String = "",
     val groqApiKeyInput: String = "",
     val showLogoutConfirmation: Boolean = false,
-    val isLoggedOut: Boolean = false
+    val isLoggedOut: Boolean = false,
+    val isSavingProfile: Boolean = false,
+    val profileError: String? = null,
+    val profileSaved: Boolean = false
 )
 
 sealed interface ProfileUiEvent {
@@ -37,6 +40,8 @@ sealed interface ProfileUiEvent {
     object ShowLogoutDialog : ProfileUiEvent
     object DismissLogoutDialog : ProfileUiEvent
     object LogoutConfirmed : ProfileUiEvent
+    data class SaveProfile(val farmer: Farmer) : ProfileUiEvent
+    object ResetProfileStatus : ProfileUiEvent
 }
 
 class ProfileViewModel(
@@ -87,6 +92,8 @@ class ProfileViewModel(
             is ProfileUiEvent.ShowLogoutDialog -> _uiState.update { it.copy(showLogoutConfirmation = true) }
             is ProfileUiEvent.DismissLogoutDialog -> _uiState.update { it.copy(showLogoutConfirmation = false) }
             is ProfileUiEvent.LogoutConfirmed -> logout()
+            is ProfileUiEvent.SaveProfile -> saveProfile(event.farmer)
+            ProfileUiEvent.ResetProfileStatus -> _uiState.update { it.copy(profileSaved = false, profileError = null) }
         }
     }
 
@@ -96,6 +103,18 @@ class ProfileViewModel(
             preferencesRepository.updateSupabaseConfig(s.supabaseUrlInput.trim(), s.supabaseAnonKeyInput.trim())
             preferencesRepository.updateGroqApiKey(s.groqApiKeyInput.trim())
             _uiState.update { it.copy(showBackendConfigDialog = false) }
+        }
+    }
+
+    private fun saveProfile(farmer: Farmer) {
+        if (_uiState.value.isSavingProfile) return
+        _uiState.update { it.copy(isSavingProfile = true, profileSaved = false, profileError = null) }
+        viewModelScope.launch {
+            val result = authRepository.updateProfile(farmer)
+            _uiState.update {
+                it.copy(isSavingProfile = false, profileSaved = result.isSuccess,
+                    profileError = if (result.isFailure) "Could not save profile. Check your connection and details." else null)
+            }
         }
     }
 

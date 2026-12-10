@@ -9,9 +9,15 @@ plugins {
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
-    localProperties.load(localPropertiesFile.inputStream())
+    localPropertiesFile.inputStream().use(localProperties::load)
 }
-val groqApiKey = localProperties.getProperty("groq.api.key") ?: ""
+fun publicConfig(name: String): String =
+    localProperties.getProperty(name, "").trim().also {
+        require(it.matches(Regex("[A-Za-z0-9_./:-]*"))) { "Invalid public configuration for $name" }
+        if (name.endsWith(".key")) require(it.isEmpty() || it.startsWith("sb_publishable_")) {
+            "Use a Supabase publishable key in the Android build."
+        }
+    }
 
 android {
     namespace = "com.example.farmeasy"
@@ -27,7 +33,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GROQ_API_KEY", "\"$groqApiKey\"")
+        buildConfigField("String", "SUPABASE_URL", "\"${publicConfig("supabase.url")}\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${publicConfig("supabase.publishable.key")}\"")
     }
 
     buildTypes {

@@ -6,7 +6,7 @@
 **UI Framework:** Jetpack Compose + Material 3 (Design System)  
 **Architecture:** Clean Architecture + MVVM + Offline-First Local Persistence  
 **Backend:** Supabase PostgreSQL + Edge Functions (Optional Cloud Sync)  
-**AI Advisory:** Groq-Hosted LLM (`llama-3.3-70b-versatile` / Edge Proxy)  
+**AI Advisory:** Groq-hosted LLM through an authenticated Supabase Edge Function
 **Weather:** Open-Meteo REST API  
 
 ---
@@ -22,7 +22,7 @@
 - **Government Schemes & Subsidies:** Database of verified government initiatives (PM-KISAN, PMFBY, SMAM, PMKSY) with eligibility rules, required document checklists, and official portal links.
 - **Agricultural Loans & Credit:** Kisan Credit Card (KCC) interest subvention schemes and machinery financing.
 - **Agri Dealer Locator:** Certified fertilizer, seed, and equipment dealer directory with Haversine distance calculations and OpenStreetMap geo-navigation.
-- **Kisan Marketplace:** Agricultural inputs catalog with category filtering, cart management, subtotal calculation, and simulated demo order placement.
+- **Kisan Marketplace:** Development catalog and cart. Online checkout is disabled pending verified seller fulfillment and payment processing.
 - **Weather & Spray Window Advisory:** Live Open-Meteo integration providing 7-day forecasts and agrochemical spray window evaluations (wind speed and precipitation checks).
 - **Hands-Free Voice Assistant:** Interactive speech-to-text (STT) and text-to-speech (TTS) voice interaction in regional languages.
 
@@ -58,7 +58,7 @@ The application strictly follows **Clean Architecture** principles across Presen
 ### Key Architectural Highlights:
 1. **Decoupled Dependency Injection:** Built with an application-level `AppContainer` (`DefaultAppContainer`) providing singletons for all repositories, DAOs, services, and domain use cases.
 2. **Offline-First Persistence:** Robust local SQLite persistence (`FarmEasyDatabaseHelper`) with DAOs (`FarmDao`, `CropDao`, `DiseaseDao`, `SoilDao`, `CartDao`, `ChatDao`, `NotificationDao`). The application functions offline and transparently caches data.
-3. **Graceful Cloud Fallback & Demo Mode:** If Supabase credentials or Groq API keys are absent, the application launches in an explicitly labeled **Demo Mode** with realistic agricultural datasets.
+3. **Local Demo:** An explicit entry point is available in an unconfigured debug build. Staging builds use verified mobile sign-in.
 
 ---
 
@@ -154,19 +154,7 @@ FarmEasy/
 
 ## 4. Supabase & Cloud Backend Configuration
 
-The application works out of the box in offline/demo mode. To connect a live Supabase backend:
-
-1. Create a Supabase project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** in your Supabase dashboard and run the migration script:
-   ```
-   FarmEasy/supabase/migrations/20260101_init_farmeasy_schema.sql
-   ```
-   This creates tables for `farmers`, `farms`, `crops`, `disease_analyses`, `soil_assessments`, `orders`, and applies Row-Level Security (RLS) policies.
-3. In the FarmEasy Android App, navigate to **Profile -> Configure Cloud API Services** and enter:
-   - **Supabase URL:** `https://<YOUR-PROJECT-REF>.supabase.co`
-   - **Supabase Anon Key:** `eyJhbGciOi...`
-   - **Groq API Key (Optional):** `gsk_...`
-4. Tap **Save Credentials**. The app will now sync farmer profiles and chat advisory requests with your cloud instance.
+Use a Supabase staging project with the migrations and phone authentication enabled. Set the public URL and publishable key in the ignored `local.properties` using `local.properties.example`. Store the Groq key in the deployed Edge Function's environment. See [setup requirements](../SETUP_REQUIRED.md), [deployment](../DEPLOYMENT_GUIDE.md), and [implementation status](../IMPLEMENTATION_STATUS.md).
 
 ---
 
@@ -218,7 +206,7 @@ From the `FarmEasy` directory, install NumPy, Pillow and either `ai-edge-litert`
 python ml/predict_disease.py app/src/androidTest/assets/sample_leaves/AppleScab2.JPG
 ```
 
-The JSON result distinguishes disease, healthy leaves, produce and uncertain photos. Configure `GROQ_API_KEY` in the environment to automatically request likely cause, visible signs, treatment and prevention for a disease label. The request contains the predicted label. The image stays local. The Android app uses its existing Groq settings and displays built-in guidance when AI guidance is unavailable.
+The JSON result distinguishes disease, healthy leaves, produce and uncertain photos. Configure `GROQ_API_KEY` in the environment to automatically request likely cause, visible signs, treatment and prevention for a disease label. The request contains the predicted label. The image stays local. The Android app calls the authenticated Groq Edge Function and displays built-in guidance when AI guidance is unavailable.
 
 For disease training, install TensorFlow and arrange separate plant-level splits under `data/{train,validation,test}/<label>/`, using the exact 38 folder names in `crop_disease_labels.txt`. Use a new output directory:
 
