@@ -43,11 +43,12 @@ class OpenMeteoService(private val client: HttpClient) {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto"
         val response: OpenMeteoResponse = client.get(url).body()
 
-        val temp = response.current?.temperature ?: 28.0
-        val hum = response.current?.humidity ?: 55
-        val wind = response.current?.windSpeed ?: 12.0
-        val precip = response.current?.precipitation ?: 0.0
-        val code = response.current?.weatherCode ?: 1
+        val current = checkNotNull(response.current) { "Open-Meteo returned no current observations." }
+        val temp = checkNotNull(current.temperature)
+        val hum = checkNotNull(current.humidity)
+        val wind = checkNotNull(current.windSpeed)
+        val precip = checkNotNull(current.precipitation)
+        val code = checkNotNull(current.weatherCode)
         val conditionDesc = mapWeatherCodeToDescription(code)
 
         val forecastItems = mutableListOf<ForecastItem>()
@@ -60,7 +61,7 @@ class OpenMeteoService(private val client: HttpClient) {
         val sdfIn = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val sdfOut = SimpleDateFormat("EEE", Locale.getDefault())
 
-        for (i in 0 until minOf(times.size, maxs.size, mins.size)) {
+        for (i in 0 until minOf(times.size, maxs.size, mins.size, pSums.size, wCodes.size)) {
             val dateStr = times[i]
             val dayName = try {
                 val d = sdfIn.parse(dateStr)
@@ -71,20 +72,20 @@ class OpenMeteoService(private val client: HttpClient) {
             forecastItems.add(
                 ForecastItem(
                     dayOfWeek = dayName,
-                    maxTemp = maxs.getOrElse(i) { temp + 2.0 },
-                    minTemp = mins.getOrElse(i) { temp - 4.0 },
-                    weatherCondition = mapWeatherCodeToDescription(wCodes.getOrElse(i) { 1 }),
-                    precipitationMm = pSums.getOrElse(i) { 0.0 }
+                    maxTemp = maxs[i],
+                    minTemp = mins[i],
+                    weatherCondition = mapWeatherCodeToDescription(wCodes[i]),
+                    precipitationMm = pSums[i]
                 )
             )
         }
 
         val advisory = if (precip > 5.0) {
-            "Rain expected. Postpone foliar spraying and ensure irrigation channels are drained."
+            "Recent precipitation is elevated. Check field drainage and upcoming rainfall before irrigating or spraying."
         } else if (temp > 35.0) {
-            "High temperature. Provide light evening irrigation to reduce evapotranspiration stress."
+            "High temperature. Check crops for heat stress and assess soil moisture before irrigating."
         } else {
-            "Optimal weather for intercultural operations, field scouting, and pesticide application."
+            "Check the forecast and field conditions before scheduling irrigation or field work."
         }
 
         return WeatherReport(

@@ -6,7 +6,7 @@
 **UI Framework:** Jetpack Compose + Material 3 (Design System)  
 **Architecture:** Clean Architecture + MVVM + Offline-First Local Persistence  
 **Backend:** Supabase PostgreSQL + Edge Functions (Optional Cloud Sync)  
-**AI Advisory:** Groq-Hosted LLM (`llama-3.3-70b-versatile` / Edge Proxy)  
+**AI Advisory:** Groq-hosted LLM through an authenticated Supabase Edge Function
 **Weather:** Open-Meteo REST API  
 
 ---
@@ -22,7 +22,7 @@
 - **Government Schemes & Subsidies:** Database of verified government initiatives (PM-KISAN, PMFBY, SMAM, PMKSY) with eligibility rules, required document checklists, and official portal links.
 - **Agricultural Loans & Credit:** Kisan Credit Card (KCC) interest subvention schemes and machinery financing.
 - **Agri Dealer Locator:** Certified fertilizer, seed, and equipment dealer directory with Haversine distance calculations and OpenStreetMap geo-navigation.
-- **Kisan Marketplace:** Agricultural inputs catalog with category filtering, cart management, subtotal calculation, and simulated demo order placement.
+- **Kisan Marketplace:** Development catalog and cart. Online checkout is disabled pending verified seller fulfillment and payment processing.
 - **Weather & Spray Window Advisory:** Live Open-Meteo integration providing 7-day forecasts and agrochemical spray window evaluations (wind speed and precipitation checks).
 - **Hands-Free Voice Assistant:** Interactive speech-to-text (STT) and text-to-speech (TTS) voice interaction in regional languages.
 
@@ -63,3 +63,7 @@ The project is ready to open and run in Android Studio:
 - **Build APK:** `./gradlew assembleDebug` (Output: `app/build/outputs/apk/debug/app-debug.apk`)
 - **Run Unit Tests:** `./gradlew testDebugUnitTest` (All automated domain and calculation tests pass)
 - **Supabase SQL Schema:** `supabase/migrations/20260101_init_farmeasy_schema.sql`
+
+## Production development
+
+See the [feature audit](FEATURE_AUDIT.md), [implementation plan](IMPLEMENTATION_PLAN.md), [staging setup](SETUP_REQUIRED.md), and [current status](IMPLEMENTATION_STATUS.md).

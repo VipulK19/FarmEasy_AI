@@ -22,14 +22,27 @@ fun ProfileScreen(
     onEvent: (ProfileUiEvent) -> Unit,
     onLoggedOut: () -> Unit
 ) {
-    var showAdvancedConfig by remember { mutableStateOf(false) }
-
-    LaunchedEffect(uiState.isLoggedOut) {
-        if (uiState.isLoggedOut) {
-            onLoggedOut()
+    var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.profileSaved) {
+        if (uiState.profileSaved) {
+            editing = false
+            onEvent(ProfileUiEvent.ResetProfileStatus)
         }
     }
-
+    val farmer = uiState.farmer
+    if (editing && farmer != null) {
+        Scaffold { padding ->
+            Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextButton(onClick = { editing = false }, enabled = !uiState.isSavingProfile) { Text("Back") }
+                com.example.farmeasy.feature.auth.ProfileForm(farmer.phone, uiState.isSavingProfile, farmer) {
+                    onEvent(ProfileUiEvent.SaveProfile(it))
+                }
+                uiState.profileError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+        return
+    }
     if (uiState.showLogoutConfirmation) {
         ConfirmationDialog(
             title = "Sign Out?",
@@ -37,19 +50,6 @@ fun ProfileScreen(
             confirmText = "Log Out",
             onConfirm = { onEvent(ProfileUiEvent.LogoutConfirmed) },
             onDismiss = { onEvent(ProfileUiEvent.DismissLogoutDialog) }
-        )
-    }
-
-    if (uiState.showBackendConfigDialog) {
-        BackendConfigDialog(
-            supabaseUrl = uiState.supabaseUrlInput,
-            supabaseKey = uiState.supabaseAnonKeyInput,
-            groqKey = uiState.groqApiKeyInput,
-            onUrlChange = { onEvent(ProfileUiEvent.SupabaseUrlChanged(it)) },
-            onKeyChange = { onEvent(ProfileUiEvent.SupabaseKeyChanged(it)) },
-            onGroqChange = { onEvent(ProfileUiEvent.GroqKeyChanged(it)) },
-            onSave = { onEvent(ProfileUiEvent.SaveBackendConfig) },
-            onDismiss = { onEvent(ProfileUiEvent.DismissBackendDialog) }
         )
     }
 
@@ -156,52 +156,15 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Expandable Optional Config Card
-            Card(
-                shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Advanced System Options",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        IconButton(onClick = { showAdvancedConfig = !showAdvancedConfig }) {
-                            Icon(
-                                imageVector = if (showAdvancedConfig) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = "Toggle Advanced Settings"
-                            )
-                        }
-                    }
-
-                    if (showAdvancedConfig) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Optional API configuration for connecting custom Supabase or Groq cloud endpoints.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = { onEvent(ProfileUiEvent.ShowBackendDialog) },
-                            shape = RoundedCornerShape(Spacing.cornerRadiusSmall)
-                        ) {
-                            Icon(imageVector = Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Configure API Keys")
-                        }
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.height(24.dp))
 
+            if (farmer != null && !farmer.isDemoUser) {
+                OutlinedButton(onClick = {
+                    onEvent(ProfileUiEvent.ResetProfileStatus)
+                    editing = true
+                }) { Text("Edit profile and region") }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             Button(
                 onClick = { onEvent(ProfileUiEvent.ShowLogoutDialog) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -216,61 +179,4 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
-}
-
-@Composable
-private fun BackendConfigDialog(
-    supabaseUrl: String,
-    supabaseKey: String,
-    groqKey: String,
-    onUrlChange: (String) -> Unit,
-    onKeyChange: (String) -> Unit,
-    onGroqChange: (String) -> Unit,
-    onSave: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Cloud & AI Configuration", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Enter optional Supabase and Groq keys to connect custom backends.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                FormTextField(
-                    value = supabaseUrl,
-                    onValueChange = onUrlChange,
-                    label = "Supabase URL",
-                    placeholder = "https://your-project.supabase.co"
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                FormTextField(
-                    value = supabaseKey,
-                    onValueChange = onKeyChange,
-                    label = "Supabase Anon Key",
-                    placeholder = "eyJhbGciOi..."
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                FormTextField(
-                    value = groqKey,
-                    onValueChange = onGroqChange,
-                    label = "Groq API Key (Optional)",
-                    placeholder = "gsk_..."
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = onSave) {
-                Text("Save Credentials")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }

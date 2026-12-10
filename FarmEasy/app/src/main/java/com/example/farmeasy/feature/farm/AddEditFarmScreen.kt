@@ -98,6 +98,11 @@ fun AddEditFarmScreen(
                 leadingIcon = Icons.Default.LocationOn
             )
 
+            Spacer(modifier = Modifier.height(12.dp))
+            FormTextField(uiState.latitudeInput, { onEvent(FarmUiEvent.LatitudeChanged(it)) }, label = "Latitude")
+            Spacer(modifier = Modifier.height(12.dp))
+            FormTextField(uiState.longitudeInput, { onEvent(FarmUiEvent.LongitudeChanged(it)) }, label = "Longitude")
+
             if (uiState.errorMessage != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(

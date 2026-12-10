@@ -93,7 +93,7 @@ def advisory(label, key):
               f"four nonempty text fields: {', '.join(fields)}. Identify the likely cause category, "
               "describe signs to check, and give practical management steps. Avoid dosages. "
               "Recommend local confirmation before treatment. Do not claim to have examined the photo.")
-    payload = {"model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+    payload = {"model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
                "messages": [{"role": "user", "content": prompt}],
                "response_format": {"type": "json_object"}}
     request = Request("https://api.groq.com/openai/v1/chat/completions",

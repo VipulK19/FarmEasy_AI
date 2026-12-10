@@ -96,21 +96,12 @@ fun CartScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        FormTextField(
-                            value = uiState.deliveryAddressInput,
-                            onValueChange = { onEvent(MarketplaceUiEvent.AddressChanged(it)) },
-                            label = "Delivery Address",
-                            leadingIcon = Icons.Default.LocationOn
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = "Total Payable Amount:", style = MaterialTheme.typography.titleMedium)
+                            Text(text = "Cart subtotal", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = "₹${"%.2f".format(uiState.cartTotal)}",
                                 style = MaterialTheme.typography.headlineSmall,
@@ -121,12 +112,7 @@ fun CartScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        PrimaryButton(
-                            text = "Confirm & Place Order",
-                            onClick = { onEvent(MarketplaceUiEvent.PlaceOrder) },
-                            isLoading = uiState.isCheckingOut,
-                            icon = Icons.Default.CheckCircle
-                        )
+                        Text("Online checkout is unavailable.", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

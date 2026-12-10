@@ -3,6 +3,7 @@ package com.example.farmeasy.feature.weather
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.farmeasy.domain.model.WeatherReport
+import com.example.farmeasy.domain.repository.AuthRepository
 import com.example.farmeasy.domain.usecase.GetWeatherUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,10 +12,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class WeatherUiState(
-    val selectedLocationName: String = "Pune (Main Farm)",
-    val latitude: Double = 18.5204,
-    val longitude: Double = 73.8567,
-    val weather: WeatherReport = WeatherReport(),
+    val selectedLocationName: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val weather: WeatherReport = WeatherReport(lastUpdated = 0),
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -26,7 +27,8 @@ sealed interface WeatherUiEvent {
 }
 
 class WeatherViewModel(
-    private val getWeatherUseCase: GetWeatherUseCase
+    private val getWeatherUseCase: GetWeatherUseCase,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WeatherUiState())
@@ -34,7 +36,16 @@ class WeatherViewModel(
 
     init {
         observeWeather()
-        refreshWeather(18.5204, 73.8567)
+        viewModelScope.launch {
+            authRepository.getCurrentFarmer().collect { farmer ->
+                val region = farmer?.region
+                _uiState.update { it.copy(
+                    selectedLocationName = region?.locality.orEmpty(),
+                    latitude = region?.latitude, longitude = region?.longitude
+                ) }
+                refreshWeather(region?.latitude, region?.longitude)
+            }
+        }
     }
 
     private fun observeWeather() {
@@ -62,7 +73,8 @@ class WeatherViewModel(
         }
     }
 
-    private fun refreshWeather(lat: Double, lng: Double) {
+    private fun refreshWeather(lat: Double?, lng: Double?) {
+        if (lat == null || lng == null || _uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
             val result = getWeatherUseCase.refresh(lat, lng)
@@ -72,7 +84,7 @@ class WeatherViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = "Could not refresh fresh weather. Showing cached offline data."
+                        errorMessage = "Could not refresh weather for this location."
                     )
                 }
             }

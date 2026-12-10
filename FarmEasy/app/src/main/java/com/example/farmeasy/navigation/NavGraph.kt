@@ -79,37 +79,6 @@ fun FarmEasyNavGraph(
                     navController = navController,
                     startDestination = Screen.Home.route
                 ) {
-                    // Auth
-                    composable(Screen.Login.route) {
-                        val viewModel: AuthViewModel = viewModel(factory = factory)
-                        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        LoginScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onNavigateToRegister = { navController.navigate(Screen.Register.route) },
-                            onLoginSuccess = {
-                                navController.navigate(Screen.Home.route) {
-                                    popUpTo(Screen.Login.route) { inclusive = true }
-                                }
-                            }
-                        )
-                    }
-
-                    composable(Screen.Register.route) {
-                        val viewModel: AuthViewModel = viewModel(factory = factory)
-                        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        RegisterScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onNavigateBack = { navController.popBackStack() },
-                            onRegisterSuccess = {
-                                navController.navigate(Screen.Home.route) {
-                                    popUpTo(Screen.Register.route) { inclusive = true }
-                                }
-                            }
-                        )
-                    }
-
                     // Dashboard
                     composable(Screen.Home.route) {
                         val viewModel: DashboardViewModel = viewModel(factory = factory)
@@ -287,11 +256,7 @@ fun FarmEasyNavGraph(
                         ProfileScreen(
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
-                            onLoggedOut = {
-                                navController.navigate(Screen.Login.route) {
-                                    popUpTo(Screen.Home.route) { inclusive = true }
-                                }
-                            }
+                            onLoggedOut = {}
                         )
                     }
                 }

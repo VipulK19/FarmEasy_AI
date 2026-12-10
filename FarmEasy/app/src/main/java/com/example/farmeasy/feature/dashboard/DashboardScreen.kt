@@ -60,7 +60,7 @@ fun DashboardScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${uiState.farmer?.district ?: "Pune"}, ${uiState.farmer?.state ?: "Maharashtra"}",
+                        text = "${uiState.farmer?.district.orEmpty()}, ${uiState.farmer?.state.orEmpty()}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -75,7 +75,7 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Weather Card
-            WeatherCard(
+            if (uiState.weather.lastUpdated > 0L) WeatherCard(
                 weather = uiState.weather,
                 onRefresh = { onEvent(DashboardUiEvent.RefreshData) },
                 onClick = { onNavigate(Screen.Weather.route) }

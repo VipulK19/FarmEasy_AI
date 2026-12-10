@@ -29,13 +29,6 @@ fun WeatherScreen(
     onEvent: (WeatherUiEvent) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    val locations = listOf(
-        Triple("Pune (Main Farm)", 18.5204, 73.8567),
-        Triple("Nashik (Grapes Belt)", 19.9975, 73.7898),
-        Triple("Nagpur (Orange Belt)", 21.1458, 79.0882),
-        Triple("Satara (Sugarcane)", 17.6805, 74.0183)
-    )
-
     val timeFormat = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
     val formattedTime = timeFormat.format(Date(uiState.weather.lastUpdated))
 
@@ -64,19 +57,13 @@ fun WeatherScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
-            // Location Chips
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(locations) { loc ->
-                        FilterChip(
-                            selected = uiState.selectedLocationName == loc.first,
-                            onClick = { onEvent(WeatherUiEvent.LocationSelected(loc.first, loc.second, loc.third)) },
-                            label = { Text(loc.first) }
-                        )
-                    }
-                }
+                if (uiState.selectedLocationName.isNotBlank()) Text(uiState.selectedLocationName)
+                if (uiState.latitude == null) Text("Weather requires coordinates for your home region.")
+                else if (uiState.weather.lastUpdated == 0L && !uiState.isLoading) Text("Weather is unavailable for this location.")
+                if (uiState.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-
+            if (uiState.weather.lastUpdated > 0L) {
             // Main Weather Card
             item {
                 WeatherCard(
@@ -92,7 +79,7 @@ fun WeatherScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (uiState.weather.isCached) "Status: Local Offline Cache" else "Status: Live Open-Meteo Feed",
+                        text = if (uiState.weather.isCached) "Cached forecast" else "Open-Meteo forecast",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -127,11 +114,13 @@ fun WeatherScreen(
                         text = if (uiState.weather.precipitationMm > 2.0 || uiState.weather.windSpeedKmh > 18.0)
                             "UNFAVORABLE: High wind or rain forecasted. Spraying now may cause chemical runoff or drift loss."
                         else
-                            "FAVORABLE: Calm wind (<15 km/h) and dry conditions. Excellent window for systemic fungicide or pesticide foliar spray.",
+                            "Current readings show limited rain and wind. Check the hourly forecast, product label and local agricultural guidance before spraying.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+            }
+
             }
 
             // Compose Canvas Temperature Chart

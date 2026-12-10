@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 
 data class DashboardUiState(
     val farmer: Farmer? = null,
-    val weather: WeatherReport = WeatherReport(),
+    val weather: WeatherReport = WeatherReport(lastUpdated = 0),
     val farms: List<Farm> = emptyList(),
     val recommendations: List<AgriculturalRecommendation> = emptyList(),
     val latestDiseaseAnalysis: CropDiseaseAnalysis? = null,
@@ -47,6 +47,7 @@ class DashboardViewModel(
         viewModelScope.launch {
             authRepository.getCurrentFarmer().collect { farmer ->
                 _uiState.update { it.copy(farmer = farmer, isDemoMode = farmer?.isDemoUser ?: true) }
+                refreshRegionWeather(farmer?.region)
             }
         }
 
@@ -87,10 +88,16 @@ class DashboardViewModel(
         }
     }
 
+    private suspend fun refreshRegionWeather(region: RegionContext?) {
+        val latitude = region?.latitude ?: return
+        val longitude = region.longitude ?: return
+        weatherRepository.refreshWeather(latitude, longitude)
+    }
+
     private fun refresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
-            weatherRepository.refreshWeather(18.5204, 73.8567)
+            refreshRegionWeather(_uiState.value.farmer?.region)
             recommendationRepository.refreshRecommendations()
             _uiState.update { it.copy(isRefreshing = false) }
         }

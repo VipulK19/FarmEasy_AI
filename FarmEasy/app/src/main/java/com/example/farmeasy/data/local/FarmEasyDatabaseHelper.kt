@@ -4,9 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class FarmEasyDatabaseHelper(context: Context) : SQLiteOpenHelper(
+class FarmEasyDatabaseHelper(context: Context, databaseName: String = DATABASE_NAME) : SQLiteOpenHelper(
     context,
-    DATABASE_NAME,
+    databaseName,
     null,
     DATABASE_VERSION
 ) {
