@@ -106,6 +106,11 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         service.signUp(email.trim(), password, pkceChallenge(newVerifier()))
     }
 
+    suspend fun resendSignup(email: String) = action {
+        require(android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) { "Enter your registration email." }
+        service.resendSignup(email.trim(), pkceChallenge(newVerifier()))
+    }
+
     suspend fun signInEmail(email: String, password: String) = action {
         require(android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty()) {
             "Enter your email and password."
