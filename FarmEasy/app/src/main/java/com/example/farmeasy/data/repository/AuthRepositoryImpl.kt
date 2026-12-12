@@ -43,7 +43,8 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
     private val farmer = MutableStateFlow<Farmer?>(null)
     private val identity = MutableStateFlow<SupabaseUser?>(null)
     val signedInIdentity = identity.asStateFlow()
-    private var pendingGoogle: Pair<String, Long>? = null
+    private val pendingGoogle = store.googleStore()
+    private val googleNamespace get() = "$projectNamespace/google"
     private val emailLink = store.emailLinkStore()
     private val linkNamespace get() = "$projectNamespace/email-link"
 
@@ -140,7 +141,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
     suspend fun startGoogleSignIn() = action {
         check(configured)
         val verifier = newVerifier()
-        pendingGoogle = verifier to (SystemClock.elapsedRealtime() + 600_000)
+        pendingGoogle.write("${System.currentTimeMillis()}:$verifier", googleNamespace)
         Uri.parse("$projectNamespace/auth/v1/authorize").buildUpon()
             .appendQueryParameter("provider", "google")
             .appendQueryParameter("redirect_to", GOOGLE_REDIRECT)
@@ -153,9 +154,12 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         check(callback.scheme == "com.example.farmeasy" && callback.host == "auth" && callback.path == "/google") {
             "Unrecognized sign-in callback."
         }
-        val (verifier, expiresAt) = checkNotNull(pendingGoogle) { "Start Google sign-in again." }
+        check(session == null) { "You are already signed in." }
+        val pending = checkNotNull(pendingGoogle.read(googleNamespace)) { "Start Google sign-in again." }
+        val issued = pending.substringBefore(':').toLongOrNull() ?: 0L
+        val verifier = pending.substringAfter(':')
         val code = callback.getQueryParameter("code")
-        check(!code.isNullOrBlank() && SystemClock.elapsedRealtime() < expiresAt) {
+        check(!code.isNullOrBlank() && System.currentTimeMillis() - issued in 0L until 600_000L) {
             "Google sign-in did not finish. Try again."
         }
         signIn(service.exchangeCode(code, verifier))
@@ -163,7 +167,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
 
     private suspend fun signIn(value: SupabaseSession) {
         emailLink.clear()
-        pendingGoogle = null
+        pendingGoogle.clear()
         remember(value)
         loadProfile(value)
     }
@@ -186,7 +190,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         val active = session
         store.clear()
         session = null
-        pendingGoogle = null
+        pendingGoogle.clear()
         identity.value = null
         farmer.value = null
         if (active != null) service.logout(active.accessToken)

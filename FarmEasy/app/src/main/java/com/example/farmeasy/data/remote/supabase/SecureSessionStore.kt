@@ -14,6 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 class SecureSessionStore private constructor(private val context: Context, name: String) {
     constructor(context: Context) : this(context, "farmeasy-session")
     internal fun emailLinkStore() = SecureSessionStore(context, "farmeasy-email-link")
+    internal fun googleStore() = SecureSessionStore(context, "farmeasy-google")
     private val file = AtomicFile(File(context.noBackupFilesDir, name))
     private val alias = "farmeasy-auth-refresh-token"
 
