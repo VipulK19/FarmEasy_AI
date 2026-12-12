@@ -11,8 +11,10 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class SecureSessionStore(context: Context) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "farmeasy-session"))
+class SecureSessionStore private constructor(private val context: Context, name: String) {
+    constructor(context: Context) : this(context, "farmeasy-session")
+    internal fun emailLinkStore() = SecureSessionStore(context, "farmeasy-email-link")
+    private val file = AtomicFile(File(context.noBackupFilesDir, name))
     private val alias = "farmeasy-auth-refresh-token"
 
     private fun key(create: Boolean): SecretKey? {

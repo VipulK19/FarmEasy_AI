@@ -44,6 +44,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.example.farmeasy" android:host="auth" android:path="/email-confirmed" />
+                <data android:scheme="com.example.farmeasy" android:host="auth" android:path="/email-login" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

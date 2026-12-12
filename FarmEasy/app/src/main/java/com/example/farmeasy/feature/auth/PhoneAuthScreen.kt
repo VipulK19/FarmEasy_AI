@@ -40,6 +40,7 @@ fun PhoneAuthScreen(
     restoreFailed: Boolean,
     googleError: String?,
     emailReturnCount: Int,
+    linkFailed: Boolean,
     openBrowser: (Uri) -> Unit
 ) {
     val identity by auth.signedInIdentity.collectAsStateWithLifecycle()
@@ -76,7 +77,8 @@ fun PhoneAuthScreen(
             sent = false
             code = ""
             error = null
-            notice = "Sign in with your email and password to continue."
+            notice = if (linkFailed) "This link couldn’t sign you in. Request a new link and open it on this phone."
+                else "Your next step is to sign in with your password or request a sign-in link."
         }
     }
 
@@ -153,7 +155,7 @@ fun PhoneAuthScreen(
                     if (emailMode && !sent) {
                         Text(if (registering) "Create account" else "Sign in with email", style = MaterialTheme.typography.titleLarge)
                         if (registering) Text("Use an email you can open. You’ll need it to confirm your account.")
-                        OutlinedTextField(email, { email = it; notice = null }, Modifier.fillMaxWidth()
+                        OutlinedTextField(email, { email = it; notice = null; error = null }, Modifier.fillMaxWidth()
                             .semantics { contentType = ContentType.EmailAddress }, label = { Text("Email address") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                             singleLine = true, enabled = !busy)
@@ -165,7 +167,7 @@ fun PhoneAuthScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             singleLine = true, enabled = !busy)
                         fun checkInbox() {
-                            notice = "If verification is pending, open the newest link sent to ${email.trim()}. Check Spam too. Then come back here and sign in."
+                            notice = "New account? Check your inbox and Spam for a confirmation link. Already registered? Use your password or request a sign-in link."
                             registering = false
                             password = ""
                             visible = false
@@ -178,7 +180,20 @@ fun PhoneAuthScreen(
                                 if (registering) auth.registerEmail(email, password).onSuccess { checkInbox() }
                                 else auth.signInEmail(email, password)
                             }
-                        }) { Text(if (registering) "Create account" else "Sign in") }
+                        }) { Text(if (registering) "Create account" else "Sign in with password") }
+                        if (!registering) {
+                            OutlinedButton(modifier = actionSize, enabled = !busy && emailSeconds == 0, onClick = {
+                                run {
+                                    auth.requestEmailLink(email).onSuccess {
+                                        password = ""
+                                        visible = false
+                                        notice = "Open the latest email for ${email.trim()} on this phone and tap the sign-in link. Check Spam if needed."
+                                        emailRetryAt = SystemClock.elapsedRealtime() + 60_000
+                                        emailSeconds = 60
+                                    }
+                                }
+                            }) { Text(if (emailSeconds > 0) "Request another link in ${emailSeconds}s" else "Email me a sign-in link") }
+                        }
                         OutlinedButton(modifier = actionSize, enabled = !busy, onClick = {
                             registering = !registering
                             error = null
@@ -186,10 +201,10 @@ fun PhoneAuthScreen(
                             password = ""
                             visible = false
                         }) { Text(if (registering) "Already registered? Sign in" else "Create an account") }
-                        if (!registering || emailSeconds > 0) {
+                        if (!registering && emailSeconds == 0) {
                             TextButton(modifier = actionSize, enabled = !busy && emailSeconds == 0, onClick = {
                                 run { auth.resendSignup(email).onSuccess { checkInbox() } }
-                            }) { Text(if (emailSeconds > 0) "New link available in ${emailSeconds}s" else "Resend confirmation link") }
+                            }) { Text("Resend first-time verification") }
                         }
                     } else {
                         Text(if (sent) "Verify SMS code" else "Sign in or register",

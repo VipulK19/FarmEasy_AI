@@ -44,6 +44,8 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
     private val identity = MutableStateFlow<SupabaseUser?>(null)
     val signedInIdentity = identity.asStateFlow()
     private var pendingGoogle: Pair<String, Long>? = null
+    private val emailLink = store.emailLinkStore()
+    private val linkNamespace get() = "$projectNamespace/email-link"
 
     override fun getCurrentFarmer() = farmer.asStateFlow()
 
@@ -118,6 +120,23 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         signIn(service.signInWithPassword(email.trim(), password))
     }
 
+    suspend fun requestEmailLink(email: String) = action {
+        val address = email.trim()
+        require(android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) { "Enter your email address first." }
+        val verifier = newVerifier()
+        service.sendEmailLink(address, pkceChallenge(verifier))
+        emailLink.write(verifier, linkNamespace)
+    }
+
+    suspend fun finishEmailLink(code: String?) = action {
+        check(session == null) { "You are already signed in." }
+        val verifier = emailLink.read(linkNamespace)
+        check(!verifier.isNullOrBlank() && !code.isNullOrBlank()) {
+            "Request a new sign-in link on this phone."
+        }
+        signIn(service.exchangeCode(code, verifier))
+    }
+
     suspend fun startGoogleSignIn() = action {
         check(configured)
         val verifier = newVerifier()
@@ -139,10 +158,11 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         check(!code.isNullOrBlank() && SystemClock.elapsedRealtime() < expiresAt) {
             "Google sign-in did not finish. Try again."
         }
-        signIn(service.exchangeGoogleCode(code, verifier))
+        signIn(service.exchangeCode(code, verifier))
     }
 
     private suspend fun signIn(value: SupabaseSession) {
+        emailLink.clear()
         pendingGoogle = null
         remember(value)
         loadProfile(value)
@@ -162,6 +182,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
     }
 
     override suspend fun logout(): Result<Unit> = action {
+        emailLink.clear()
         val active = session
         store.clear()
         session = null

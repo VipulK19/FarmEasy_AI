@@ -27,7 +27,8 @@ internal class SupabaseRequestException(val status: Int, message: String) : Ille
 internal fun authFailure(status: Int, path: String, code: String?) = when {
     status == 429 -> "Too many requests. Please wait before trying again."
     code == "email_not_confirmed" -> "Open the confirmation link in your email first. You can request a new link below."
-    code == "invalid_credentials" -> "Check your email address and password."
+    code == "invalid_credentials" -> "Check your email and password, or request a sign-in link."
+    path.startsWith("/auth/v1/otp?") -> "We couldn’t request a sign-in link. Check your email or create an account first."
     code == "weak_password" -> "Choose a stronger password with letters and numbers."
     code == "email_address_invalid" -> "We can’t send to this address. Check the spelling or contact FarmEasy."
     code == "sms_send_failed" -> "We couldn’t send an SMS to this number. Check the number or try email."
@@ -105,7 +106,17 @@ class SupabaseAuthService(private val client: HttpClient, url: String, private v
             put("password", password)
         }).body()
 
-    suspend fun exchangeGoogleCode(code: String, verifier: String): SupabaseSession =
+    suspend fun sendEmailLink(email: String, challenge: String) {
+        val target = "https://vipulk19.github.io/FarmEasy_AI/signin.html".encodeURLParameter()
+        request("/auth/v1/otp?redirect_to=$target", buildJsonObject {
+            put("email", email)
+            put("create_user", false)
+            put("code_challenge", challenge)
+            put("code_challenge_method", "s256")
+        })
+    }
+
+    suspend fun exchangeCode(code: String, verifier: String): SupabaseSession =
         request("/auth/v1/token?grant_type=pkce", buildJsonObject {
             put("auth_code", code)
             put("code_verifier", verifier)
