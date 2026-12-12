@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Email confirmation | FarmEasy</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#eff5e9;color:#173f30;font:17px/1.55 system-ui,sans-serif;display:grid;place-items:center;min-height:100svh;padding:20px}
+main {width:min(100%,470px);background:white;padding:clamp(24px,6vw,46px);border-radius:26px;box-shadow:0 18px 70px #163c2710}
+header {display:flex;gap:9px;align-items:center;font-size:22px;font-weight:700}
+h1 {font-size:clamp(28px,6vw,36px);letter-spacing:-1px;line-height:1.14;margin:36px 0 14px}
+p {margin:0;color:#485f54}
+a {display:block;text-align:center;padding:14px;background:#166244;color:white;text-decoration:none;font-weight:600;border-radius:14px;margin:30px 0 14px}
+a:hover {background:#114832}
+small {display:block;color:#54675d;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<header><svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#166244"/><path fill="#b8ed92" d="M11 26Q6 12 31 9Q31 30 14 28L25 16Z"/><path d="M10 31L23 18" stroke="#b8ed92" stroke-width="2"/></svg>FarmEasy</header>
+<h1>Email confirmation</h1>
+<p>Open FarmEasy, select Email and sign in with the password you chose during registration to check your account.</p>
+<a href="com.example.farmeasy://auth/email-confirmed">Open FarmEasy on Android</a>
+<small>On a computer? You can close this tab and continue in the FarmEasy app on your phone.</small>
+</main>
+<script>
+// Show guidance only. Supabase enforces confirmation during password sign-in.
+const query = new URLSearchParams(location.search)
+const fragment = new URLSearchParams(location.hash.slice(1))
+history.replaceState(null, '', location.pathname)
+const failed = [query, fragment].some(params =>
+  ['error', 'error_code', 'error_description'].some(key => params.has(key)))
+if (failed) {
+  document.querySelector('h1').textContent = 'This link is no longer valid'
+  document.querySelector('p').textContent = 'It may have expired or already been used. Try signing in to FarmEasy with your email. If you still need to confirm, request a new link in the app.'
+} else if (query.get('code')) {
+  document.querySelector('h1').textContent = 'Email confirmed'
+  document.querySelector('p').textContent = 'Open FarmEasy on your phone, select Email and sign in with the password you chose during registration.'
+}
+</script>
+</body>
+</html>

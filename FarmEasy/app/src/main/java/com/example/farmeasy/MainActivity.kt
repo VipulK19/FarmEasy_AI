@@ -1,6 +1,10 @@
 package com.example.farmeasy
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +22,42 @@ import com.example.farmeasy.ui.theme.FarmEasyTheme
 
 class MainActivity : ComponentActivity() {
 
+    private var emailReturnCount by mutableStateOf(0)
+    private var linkFailed by mutableStateOf(false)
+    private var googleError by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleAuthCallback(intent)
+    }
+
+    private fun handleAuthCallback(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        val callback = intent.data ?: return
+        if (callback.scheme != "com.example.farmeasy" || callback.host != "auth") return
+        if (callback.path == "/email-confirmed") {
+            intent.data = null
+            linkFailed = false
+            emailReturnCount++
+            return
+        }
+        if (callback.path == "/email-login") {
+            intent.data = null
+            lifecycleScope.launch {
+                val auth = (application as FarmEasyApplication).auth
+                linkFailed = auth.finishEmailLink(callback.getQueryParameter("code")).isFailure
+                if (linkFailed) emailReturnCount++
+            }
+            return
+        }
+        if (callback.path != "/google") return
+        intent.data = null
+        lifecycleScope.launch {
+            val result = (application as FarmEasyApplication).auth.finishGoogleSignIn(callback)
+            googleError = result.exceptionOrNull()?.message
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -31,11 +71,15 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 restoreFailed = app.auth.restore().isFailure
                 restoring = false
+                handleAuthCallback(intent)
             }
             val signedIn = farmer
             if (signedIn == null) {
                 FarmEasyTheme(darkTheme = isSystemInDarkTheme()) {
-                    PhoneAuthScreen(app.auth, restoring, restoreFailed)
+                    PhoneAuthScreen(app.auth, restoring, restoreFailed, googleError, emailReturnCount, linkFailed) { uri: Uri ->
+                        googleError = null
+                        startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+                    }
                 }
                 return@setContent
             }
