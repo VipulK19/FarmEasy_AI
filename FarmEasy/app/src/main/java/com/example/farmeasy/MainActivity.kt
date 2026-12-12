@@ -22,7 +22,7 @@ import com.example.farmeasy.ui.theme.FarmEasyTheme
 
 class MainActivity : ComponentActivity() {
 
-    private var returnedFromEmail by mutableStateOf(false)
+    private var emailReturnCount by mutableStateOf(0)
     private var googleError by mutableStateOf<String?>(null)
 
     override fun onNewIntent(intent: Intent) {
@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
         if (callback.scheme != "com.example.farmeasy" || callback.host != "auth") return
         if (callback.path == "/email-confirmed") {
             intent.data = null
-            returnedFromEmail = true
+            emailReturnCount++
             return
         }
         if (callback.path != "/google") return
@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
             val signedIn = farmer
             if (signedIn == null) {
                 FarmEasyTheme(darkTheme = isSystemInDarkTheme()) {
-                    PhoneAuthScreen(app.auth, restoring, restoreFailed, googleError, returnedFromEmail) { uri: Uri ->
+                    PhoneAuthScreen(app.auth, restoring, restoreFailed, googleError, emailReturnCount) { uri: Uri ->
                         googleError = null
                         startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
                     }

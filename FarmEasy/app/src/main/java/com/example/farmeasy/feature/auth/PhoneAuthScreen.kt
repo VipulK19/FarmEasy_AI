@@ -30,7 +30,7 @@ fun PhoneAuthScreen(
     restoring: Boolean,
     restoreFailed: Boolean,
     googleError: String?,
-    returnedFromEmail: Boolean,
+    emailReturnCount: Int,
     openBrowser: (Uri) -> Unit
 ) {
     val identity by auth.signedInIdentity.collectAsStateWithLifecycle()
@@ -57,8 +57,9 @@ fun PhoneAuthScreen(
             if (emailSeconds > 0) delay(1000)
         } while (emailSeconds > 0)
     }
-    LaunchedEffect(returnedFromEmail) {
-        if (returnedFromEmail) {
+    LaunchedEffect(emailReturnCount) {
+        if (emailReturnCount > 0) {
+            password = ""
             emailMode = true
             registering = false
             sent = false
