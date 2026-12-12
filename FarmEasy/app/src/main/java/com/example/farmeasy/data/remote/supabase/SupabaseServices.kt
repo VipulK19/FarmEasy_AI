@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
 @Serializable
-data class SupabaseUser(val id: String, val phone: String)
+data class SupabaseUser(val id: String, val phone: String? = null, val email: String? = null)
 
 @Serializable
 data class SupabaseSession(
@@ -45,7 +45,7 @@ class SupabaseAuthService(private val client: HttpClient, url: String, private v
             if (!response.status.isSuccess()) {
                 val message = when (response.status.value) {
                     429 -> "Too many requests. Wait before trying again."
-                    400, 401, 403, 422 -> if (path.endsWith("/verify")) "The code is invalid or expired." else "The server rejected this request."
+                    400, 401, 403, 422 -> if (path.endsWith("/verify")) "The code is invalid or expired." else if (path.endsWith("grant_type=password")) "Sign-in failed. Check your email and password and confirm your email first." else "The server rejected this request."
                     else -> "The server could not complete the request. Try again."
                 }
                 throw SupabaseRequestException(response.status.value, message)
@@ -66,6 +66,28 @@ class SupabaseAuthService(private val client: HttpClient, url: String, private v
             put("phone", phone)
             put("token", code)
             put("type", "sms")
+        }).body()
+
+    suspend fun signUp(email: String, password: String, challenge: String) {
+        val redirect = "https://vipulk19.github.io/FarmEasy_AI/confirmed.html".encodeURLParameter()
+        request("/auth/v1/signup?redirect_to=$redirect", buildJsonObject {
+            put("email", email)
+            put("password", password)
+            put("code_challenge", challenge)
+            put("code_challenge_method", "s256")
+        })
+    }
+
+    suspend fun signInWithPassword(email: String, password: String): SupabaseSession =
+        request("/auth/v1/token?grant_type=password", buildJsonObject {
+            put("email", email)
+            put("password", password)
+        }).body()
+
+    suspend fun exchangeGoogleCode(code: String, verifier: String): SupabaseSession =
+        request("/auth/v1/token?grant_type=pkce", buildJsonObject {
+            put("auth_code", code)
+            put("code_verifier", verifier)
         }).body()
 
     suspend fun refresh(refreshToken: String): SupabaseSession =
@@ -105,7 +127,7 @@ class SupabaseAuthService(private val client: HttpClient, url: String, private v
 
 @Serializable
 private data class ProfileRow(
-    val id: String, val name: String, val phone: String, val email: String? = null,
+    val id: String, val name: String, val phone: String? = null, val email: String? = null,
     val state: String?, val district: String?, val country: String?,
     val taluka: String?, val locality: String?, @SerialName("pin_code") val pinCode: String?,
     val latitude: Double?, val longitude: Double?,
@@ -116,6 +138,6 @@ private data class ProfileRow(
         if (listOf(state, district, country, taluka, locality, pinCode, timeZone).any { it.isNullOrBlank() }) return null
         val region = RegionContext(country.orEmpty(), state.orEmpty(), district.orEmpty(),
             taluka.orEmpty(), locality.orEmpty(), pinCode.orEmpty(), latitude, longitude, timeZone.orEmpty())
-        return Farmer(id, name, phone, email.orEmpty(), region.state, region.district, language ?: "English", region = region)
+        return Farmer(id, name, phone.orEmpty(), email.orEmpty(), region.state, region.district, language ?: "English", region = region)
     }
 }

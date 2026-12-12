@@ -10,3 +10,13 @@
 | Geocoding, shipping, market data | Select providers or authorized datasets when integrating those modules. Store private provider credentials server-side. | Verify real coverage and data attribution in staging. |
 
 Supabase, Groq and Firebase have plan-dependent quotas. Check provider dashboards before enabling billing. Keep privileged credentials in backend secret stores.
+
+## Email and Google signup
+
+Apply the verified-email profile migration before testing. In Supabase, enable Email and keep email confirmation enabled. Allow the exact redirect URL `https://vipulk19.github.io/FarmEasy_AI/confirmed.html`. Keep `com.example.farmeasy://auth/email-confirmed` for older links. Publish only the contents of `confirmation/` at the root of the gh-pages branch. Forks must change the HTTPS destination in SupabaseAuthService and the allowlist to a domain they control.
+
+The page displays instructions and discards the callback parameters. The Android button only opens the sign-in form. Password sign-in checks verification with Supabase. To replace an expired link repeat signup with the same email and password and a fresh PKCE challenge. Test success with `?code=sample`, failure with `#error=access_denied`, and a neutral message without parameters. Supabase's built-in email sender is intended for testing with project team addresses. Configure custom SMTP for public signup.
+
+For Google, create a Web application OAuth client in Google Auth Platform. Set its authorized redirect URI to the Supabase Google callback displayed in the provider panel. Enter the client ID and secret there and enable the provider. Add the exact redirect URL `com.example.farmeasy://auth/google` under Supabase Authentication URL Configuration. Keep the OAuth secret in Supabase. If the Google OAuth audience is in testing, allowlist the Google account you will use.
+
+Test new email signup, a sign-in attempt before confirmation, confirmation followed by password sign-in, and authenticated profile creation. In the Google flow, use the device's browser and complete sign-in on the device that initiated it. Confirm onboarding, relaunch the app, and check that both returning accounts restore correctly. Check that SMS sign-in still works independently.

@@ -1,6 +1,10 @@
 package com.example.farmeasy.data.repository
 
 import android.os.SystemClock
+import android.net.Uri
+import java.security.MessageDigest
+import java.security.SecureRandom
+import kotlin.io.encoding.Base64
 import com.example.farmeasy.data.remote.supabase.*
 import com.example.farmeasy.data.sample.SampleData
 import com.example.farmeasy.domain.model.Farmer
@@ -20,6 +24,16 @@ internal fun indianMobileNumber(input: String): String? {
         ?.groupValues?.get(1)?.let { "+91$it" }
 }
 
+internal const val GOOGLE_REDIRECT = "com.example.farmeasy://auth/google"
+private val secureRandom = SecureRandom()
+
+internal fun pkceChallenge(verifier: String): String =
+    Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
+        .encode(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+
+private fun newVerifier(): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
+    .encode(ByteArray(32).also(secureRandom::nextBytes))
+
 class AuthRepositoryImpl(private val service: SupabaseAuthService, private val store: SecureSessionStore) : AuthRepository {
     val configured get() = service.configured
     val projectNamespace get() = service.projectNamespace
@@ -27,8 +41,9 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
     private var session: SupabaseSession? = null
     private var expiration = 0L
     private val farmer = MutableStateFlow<Farmer?>(null)
-    private val mobile = MutableStateFlow<String?>(null)
-    val verifiedPhone = mobile.asStateFlow()
+    private val identity = MutableStateFlow<SupabaseUser?>(null)
+    val signedInIdentity = identity.asStateFlow()
+    private var pendingGoogle: Pair<String, Long>? = null
 
     override fun getCurrentFarmer() = farmer.asStateFlow()
 
@@ -48,7 +63,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
 
     private suspend fun loadProfile(value: SupabaseSession) {
         val profile = service.profile(value)
-        mobile.value = "+" + value.user.phone.trimStart('+')
+        identity.value = value.user
         farmer.value = profile
     }
 
@@ -64,7 +79,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
             if (e.status !in listOf(400, 401, 403)) throw e
             store.clear()
             session = null
-            mobile.value = null
+            identity.value = null
             farmer.value = null
             return@action
         }
@@ -81,6 +96,49 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         val phone = requireNotNull(indianMobileNumber(input)) { "Enter a valid Indian mobile number." }
         require(Regex("[0-9]{6}").matches(token)) { "Enter the six-digit SMS code." }
         val value = service.verify(phone, token)
+        signIn(value)
+    }
+
+    suspend fun registerEmail(email: String, password: String) = action {
+        require(android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) { "Enter a valid email address." }
+        require(password.length >= 8) { "Use at least eight characters for the password." }
+        // Confirmation verifies the address. The user then signs in with their password.
+        service.signUp(email.trim(), password, pkceChallenge(newVerifier()))
+    }
+
+    suspend fun signInEmail(email: String, password: String) = action {
+        require(android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty()) {
+            "Enter your email and password."
+        }
+        signIn(service.signInWithPassword(email.trim(), password))
+    }
+
+    suspend fun startGoogleSignIn() = action {
+        check(configured)
+        val verifier = newVerifier()
+        pendingGoogle = verifier to (SystemClock.elapsedRealtime() + 600_000)
+        Uri.parse("$projectNamespace/auth/v1/authorize").buildUpon()
+            .appendQueryParameter("provider", "google")
+            .appendQueryParameter("redirect_to", GOOGLE_REDIRECT)
+            .appendQueryParameter("code_challenge", pkceChallenge(verifier))
+            .appendQueryParameter("code_challenge_method", "s256")
+            .build()
+    }
+
+    suspend fun finishGoogleSignIn(callback: Uri) = action {
+        check(callback.scheme == "com.example.farmeasy" && callback.host == "auth" && callback.path == "/google") {
+            "Unrecognized sign-in callback."
+        }
+        val (verifier, expiresAt) = checkNotNull(pendingGoogle) { "Start Google sign-in again." }
+        val code = callback.getQueryParameter("code")
+        check(!code.isNullOrBlank() && SystemClock.elapsedRealtime() < expiresAt) {
+            "Google sign-in did not finish. Try again."
+        }
+        signIn(service.exchangeGoogleCode(code, verifier))
+    }
+
+    private suspend fun signIn(value: SupabaseSession) {
+        pendingGoogle = null
         remember(value)
         loadProfile(value)
     }
@@ -102,7 +160,8 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         val active = session
         store.clear()
         session = null
-        mobile.value = null
+        pendingGoogle = null
+        identity.value = null
         farmer.value = null
         if (active != null) service.logout(active.accessToken)
     }
