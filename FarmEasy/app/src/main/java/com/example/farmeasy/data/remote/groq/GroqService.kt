@@ -15,6 +15,8 @@ private data class AdvisoryRequest(val prompt: String, val language: String)
 @Serializable
 private data class AdvisoryResponse(val answer: String)
 
+class AdvisoryException(message: String) : IllegalStateException(message)
+
 class GroqService(private val client: HttpClient, private val auth: AuthRepositoryImpl) {
     suspend fun getAgriculturalAdvice(prompt: String, language: String): ChatMessage {
         val result = auth.authenticated { token, _ ->
@@ -24,9 +26,13 @@ class GroqService(private val client: HttpClient, private val auth: AuthReposito
                 contentType(ContentType.Application.Json)
                 setBody(AdvisoryRequest(prompt, language))
             }
-            check(response.status.isSuccess()) {
-                if (response.status.value == 429) "Advisory limit reached. Try again later."
-                else "AI guidance is currently unavailable."
+            if (!response.status.isSuccess()) {
+                throw AdvisoryException(when (response.status.value) {
+                    401, 403 -> "Please sign in again to use the advisor."
+                    429 -> "You’ve reached the hourly question limit. Try again later."
+                    400, 413 -> "Try a shorter question in English, Hindi or Marathi."
+                    else -> "The advisor is temporarily unavailable. Try again later."
+                })
             }
             response.body<AdvisoryResponse>().answer
         }

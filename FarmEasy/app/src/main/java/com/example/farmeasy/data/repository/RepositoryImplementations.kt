@@ -5,6 +5,7 @@ import com.example.farmeasy.core.ml.SoilRecommendationEngine
 import com.example.farmeasy.data.local.PreferencesDataStore
 import com.example.farmeasy.data.local.dao.*
 import com.example.farmeasy.data.remote.groq.GroqService
+import com.example.farmeasy.data.remote.groq.AdvisoryException
 import com.example.farmeasy.data.remote.weather.OpenMeteoService
 import com.example.farmeasy.data.sample.SampleData
 import com.example.farmeasy.domain.model.*
@@ -358,16 +359,22 @@ class ChatRepositoryImpl(
             language = language,
             isDemoResponse = false
         )
-        chatDao.insert(userMsg)
-
         return try {
-            val response = groqService.getAgriculturalAdvice(prompt, language)
+            chatDao.insert(userMsg)
+            val instructions = "Answer in simple $language for a farmer listening on a phone. " +
+                "Use plain text, no Markdown or tables. Start with the main answer. " +
+                "Keep it under 100 words unless more detail is requested.\nQuestion: "
+            val response = groqService.getAgriculturalAdvice(
+                if (instructions.length + prompt.length <= 3000) instructions + prompt else prompt,
+                language
+            )
             chatDao.insert(response)
             Result.success(response)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Result.failure(IllegalStateException("AI guidance is currently unavailable. Please retry.", error))
+            Result.failure(if (error is AdvisoryException) error else
+                IllegalStateException("Could not get an answer. Check your connection and retry.", error))
         }
     }
 
