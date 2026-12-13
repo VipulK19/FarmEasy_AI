@@ -234,6 +234,12 @@ fun FarmEasyNavGraph(
                         VoiceAssistantScreen(
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
+                            onNavigate = { route ->
+                                navController.navigate(route) {
+                                    popUpTo(Screen.VoiceAssistant.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
                             onNavigateBack = { navController.popBackStack() }
                         )
                     }

@@ -53,7 +53,7 @@ class AppViewModelFactory(
                 FarmViewModel(appContainer.manageFarmUseCase) as T
 
             modelClass.isAssignableFrom(DiseaseViewModel::class.java) ->
-                DiseaseViewModel(appContainer.analyzeDiseaseUseCase) as T
+                DiseaseViewModel(appContainer.analyzeDiseaseUseCase, appContainer.preferencesRepository) as T
 
             modelClass.isAssignableFrom(SoilViewModel::class.java) ->
                 SoilViewModel(appContainer.assessSoilUseCase) as T

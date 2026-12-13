@@ -20,6 +20,11 @@ sealed interface AnalysisState {
 }
 
 data class DiseaseUiState(
+    val language: String = "English",
+    val photo: ByteArray? = null,
+    val retrySeconds: Int = 0,
+    val accountLimit: Boolean = false,
+    val historyError: Boolean = false,
     val imageUriString: String? = null,
     val isAnalyzing: Boolean = false,
     val currentAnalysis: CropDiseaseAnalysis? = null,
@@ -30,6 +35,8 @@ data class DiseaseUiState(
 
 sealed interface DiseaseUiEvent {
     data class ImageSelected(val uriString: String?) : DiseaseUiEvent
+    data class Open(val report: CropDiseaseAnalysis) : DiseaseUiEvent
+    data class Delete(val id: String) : DiseaseUiEvent
     object CameraUnavailable : DiseaseUiEvent
     object AnalyzeClicked : DiseaseUiEvent
     object ClearCurrentResult : DiseaseUiEvent
@@ -38,7 +45,8 @@ sealed interface DiseaseUiEvent {
 }
 
 class DiseaseViewModel(
-    private val analyzeDiseaseUseCase: AnalyzeDiseaseUseCase
+    private val analyzeDiseaseUseCase: AnalyzeDiseaseUseCase,
+    preferences: com.example.farmeasy.domain.repository.PreferencesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DiseaseUiState())
@@ -46,6 +54,13 @@ class DiseaseViewModel(
 
     init {
         loadHistory()
+        viewModelScope.launch {
+            preferences.getPreferences().collect { prefs -> _uiState.update { it.copy(language = prefs.selectedLanguage) } }
+        }
+        viewModelScope.launch {
+            val failed = analyzeDiseaseUseCase.refreshReports().isFailure
+            _uiState.update { it.copy(historyError = failed) }
+        }
     }
 
     private fun loadHistory() {
@@ -57,10 +72,26 @@ class DiseaseViewModel(
     }
 
     fun onEvent(event: DiseaseUiEvent) {
+        if (_uiState.value.isAnalyzing) return
         when (event) {
+            is DiseaseUiEvent.Open -> {
+                val report = event.report
+                _uiState.update { it.copy(currentAnalysis = report, imageUriString = null, photo = null,
+                    analysisState = AnalysisState.Success(report), errorMessage = null) }
+                if (report.saved) viewModelScope.launch {
+                    val photo = analyzeDiseaseUseCase.photo(report.id).getOrNull()
+                    _uiState.update { if (it.currentAnalysis?.id == report.id) it.copy(photo = photo,
+                        errorMessage = if (photo == null) "photo" else null) else it }
+                }
+            }
+            is DiseaseUiEvent.Delete -> viewModelScope.launch {
+                if (analyzeDiseaseUseCase.remove(event.id).isSuccess) {
+                    if (_uiState.value.currentAnalysis?.id == event.id) onEvent(DiseaseUiEvent.ClearCurrentResult)
+                } else _uiState.update { it.copy(errorMessage = "delete") }
+            }
             is DiseaseUiEvent.ImageSelected -> _uiState.update {
                 it.copy(
-                    imageUriString = event.uriString,
+                    imageUriString = event.uriString, photo = null,
                     errorMessage = null,
                     analysisState = AnalysisState.Idle,
                     currentAnalysis = null
@@ -71,7 +102,7 @@ class DiseaseViewModel(
             is DiseaseUiEvent.ClearCurrentResult -> _uiState.update {
                 it.copy(
                     currentAnalysis = null,
-                    imageUriString = null,
+                    imageUriString = null, photo = null, errorMessage = null,
                     analysisState = AnalysisState.Idle
                 )
             }
@@ -82,7 +113,7 @@ class DiseaseViewModel(
 
     private fun analyze() {
         val s = _uiState.value
-        if (s.isAnalyzing) return
+        if (s.isAnalyzing || s.retrySeconds > 0) return
         if (s.imageUriString.isNullOrBlank()) {
             val msg = "Please select an image to identify."
             _uiState.update {
@@ -114,6 +145,18 @@ class DiseaseViewModel(
                     )
                 }
             } else {
+                val limit = result.exceptionOrNull() as? com.example.farmeasy.data.remote.groq.CropRateLimit
+                if (limit != null) {
+                    val until = android.os.SystemClock.elapsedRealtime() + limit.seconds * 1000L
+                    _uiState.update { it.copy(isAnalyzing = false, errorMessage = null,
+                        retrySeconds = limit.seconds, accountLimit = limit.account, analysisState = AnalysisState.Idle) }
+                    while (_uiState.value.retrySeconds > 0) {
+                        kotlinx.coroutines.delay(1000)
+                        val left = (until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0)
+                        _uiState.update { it.copy(retrySeconds = ((left + 999) / 1000).toInt()) }
+                    }
+                    return@launch
+                }
                 val errMessage = result.exceptionOrNull()?.message ?: "Analysis could not be completed."
                 val isLowConf = result.exceptionOrNull() is UnrecognizedCropImage
                 val state = if (isLowConf) AnalysisState.LowConfidence(errMessage) else AnalysisState.Error(errMessage)

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 object KtorClientProvider {
     val client: HttpClient by lazy {
         HttpClient(Android) {
+            install(io.ktor.client.plugins.HttpTimeout)
             install(ContentNegotiation) {
                 json(Json {
                     prettyPrint = true

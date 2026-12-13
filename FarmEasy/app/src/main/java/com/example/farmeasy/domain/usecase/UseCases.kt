@@ -81,6 +81,9 @@ class ManageFarmUseCase(private val repository: FarmRepository) {
  * Crop Disease Detection Use Case
  */
 class AnalyzeDiseaseUseCase(private val repository: DiseaseRepository) {
+    suspend fun refreshReports() = repository.refreshReports()
+    suspend fun photo(id: String) = repository.photo(id)
+    suspend fun remove(id: String) = repository.remove(id)
     fun getHistory(): Flow<List<CropDiseaseAnalysis>> = repository.getAnalysisHistory()
 
     suspend fun analyze(cropName: String, imageUri: String?): Result<CropDiseaseAnalysis> {

@@ -85,7 +85,9 @@ class DefaultAppContainer(
     }
 
     override val diseaseRepository: DiseaseRepository by lazy {
-        DiseaseRepositoryImpl(diseaseClassifier, diseaseDao, groqService, preferencesDataStore)
+        DiseaseRepositoryImpl(diseaseClassifier, diseaseDao,
+            com.example.farmeasy.data.remote.groq.CropReportService(httpClient, authRepository, openMeteoService),
+            preferencesDataStore)
     }
 
     override val soilRepository: SoilRepository by lazy {

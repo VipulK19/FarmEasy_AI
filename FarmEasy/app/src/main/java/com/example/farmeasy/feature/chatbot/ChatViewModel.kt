@@ -23,7 +23,7 @@ sealed interface ChatUiEvent {
     data class InputChanged(val text: String) : ChatUiEvent
     data class LanguageSelected(val language: String) : ChatUiEvent
     data class SuggestionClicked(val prompt: String) : ChatUiEvent
-    data class SpeakMessage(val text: String) : ChatUiEvent
+    data class SpeakMessage(val text: String, val language: String) : ChatUiEvent
     object StopSpeaking : ChatUiEvent
     object SendMessage : ChatUiEvent
     object ShowClearDialog : ChatUiEvent
@@ -79,8 +79,11 @@ class ChatViewModel(
             }
             is ChatUiEvent.SendMessage -> sendMessage(_uiState.value.inputPrompt)
             is ChatUiEvent.SpeakMessage -> {
-                audioSpeechManager.speak(event.text, _uiState.value.selectedLanguage)
+                audioSpeechManager.stopSpeaking()
                 _uiState.update { it.copy(isSpeaking = true) }
+                audioSpeechManager.speak(event.text, event.language) { error ->
+                    _uiState.update { it.copy(isSpeaking = false, errorMessage = error ?: it.errorMessage) }
+                }
             }
             is ChatUiEvent.StopSpeaking -> {
                 audioSpeechManager.stopSpeaking()
@@ -107,6 +110,7 @@ class ChatViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        inputPrompt = it.inputPrompt.ifBlank { prompt },
                         errorMessage = result.exceptionOrNull()?.message ?: "Failed to generate AI response."
                     )
                 }

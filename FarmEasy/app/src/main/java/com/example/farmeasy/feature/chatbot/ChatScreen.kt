@@ -64,7 +64,10 @@ fun ChatScreen(
             FarmEasyTopBar(
                 title = "AI Kisan Advisor",
                 actions = {
-                    IconButton(onClick = { onEvent(ChatUiEvent.ShowClearDialog) }) {
+                    if (uiState.isSpeaking) {
+                        TextButton(onClick = { onEvent(ChatUiEvent.StopSpeaking) }) { Text("Stop") }
+                    }
+                    IconButton(enabled = !uiState.isLoading, onClick = { onEvent(ChatUiEvent.ShowClearDialog) }) {
                         Icon(imageVector = Icons.Default.DeleteOutline, contentDescription = "Clear Chat")
                     }
                 }
@@ -151,7 +154,7 @@ fun ChatScreen(
                 items(uiState.messages, key = { it.id }) { msg ->
                     ChatMessageBubble(
                         message = msg,
-                        onSpeak = { onEvent(ChatUiEvent.SpeakMessage(msg.text)) }
+                        onSpeak = { onEvent(ChatUiEvent.SpeakMessage(msg.text, msg.language)) }
                     )
                 }
 
@@ -162,6 +165,12 @@ fun ChatScreen(
                 }
             }
 
+            uiState.errorMessage?.let { message ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { onEvent(ChatUiEvent.DismissError) }) { Text("Dismiss") }
+                }
+            }
             // Suggested prompt chips
             LazyRow(
                 modifier = Modifier
@@ -171,6 +180,7 @@ fun ChatScreen(
             ) {
                 items(suggestedQuestions) { prompt ->
                     SuggestionChip(
+                        enabled = !uiState.isLoading,
                         onClick = { onEvent(ChatUiEvent.SuggestionClicked(prompt)) },
                         label = { Text(prompt, maxLines = 1) }
                     )
@@ -329,7 +339,13 @@ private fun ChatMessageBubble(
                 tonalElevation = 1.dp
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-
+                    if (!isUser) {
+                        TextButton(onClick = onSpeak) {
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Read aloud")
+                        }
+                    }
                     Text(
                         text = message.text,
                         style = MaterialTheme.typography.bodyMedium,
@@ -354,20 +370,6 @@ private fun ChatMessageBubble(
                             else
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
-                        if (!isUser) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            IconButton(
-                                onClick = onSpeak,
-                                modifier = Modifier.size(20.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                    contentDescription = "Read Aloud",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
                     }
                 }
             }

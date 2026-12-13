@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,14 +32,23 @@ import com.example.farmeasy.ui.theme.Spacing
 fun VoiceAssistantScreen(
     uiState: VoiceUiState,
     onEvent: (VoiceUiEvent) -> Unit,
+    onNavigate: (String) -> Unit,
     onNavigateBack: () -> Unit
 ) {
+    val currentEvent by rememberUpdatedState(onEvent)
+    DisposableEffect(Unit) { onDispose { currentEvent(VoiceUiEvent.Leave) } }
+    LaunchedEffect(uiState.destination) {
+        uiState.destination?.let {
+            onEvent(VoiceUiEvent.Navigated)
+            onNavigate(it)
+        }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted) {
             onEvent(VoiceUiEvent.StartListening)
-        }
+        } else onEvent(VoiceUiEvent.PermissionDenied)
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -83,7 +91,7 @@ fun VoiceAssistantScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Tap the microphone and ask questions in ${uiState.selectedLanguage} about pest control, sowing periods, or soil health.",
+                    text = "Ask a farming question in ${uiState.selectedLanguage}, or say “open weather”, “open my farms” or “open chat”.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -113,7 +121,7 @@ fun VoiceAssistantScreen(
                     modifier = Modifier
                         .size(96.dp)
                         .clip(CircleShape)
-                        .clickable {
+                        .clickable(enabled = !uiState.isProcessing) {
                             if (uiState.isListening) {
                                 onEvent(VoiceUiEvent.StopListening)
                             } else {
@@ -134,7 +142,11 @@ fun VoiceAssistantScreen(
             }
 
             Text(
-                text = if (uiState.isListening) "Listening... Speak your query clearly" else "Tap microphone to start speaking",
+                text = when {
+                    uiState.isListening -> "Listening… Tap to finish"
+                    uiState.isProcessing -> "Getting your answer…"
+                    else -> "Tap the microphone to speak"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = if (uiState.isListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
@@ -142,6 +154,7 @@ fun VoiceAssistantScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            uiState.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             // Transcription & Reply Card
             if (uiState.spokenText.isNotBlank()) {
                 FarmEasyCard {
@@ -167,26 +180,14 @@ fun VoiceAssistantScreen(
 
                     if (uiState.assistantReply.isNotBlank()) {
                         Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = "Kisan Advisor Spoken Reply:",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = uiState.assistantReply,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
                         TextButton(
-                            onClick = { onEvent(VoiceUiEvent.StopTts) },
+                            onClick = { onEvent(if (uiState.isSpeaking) VoiceUiEvent.StopTts else VoiceUiEvent.Replay) },
+                            enabled = !uiState.isListening,
                             modifier = Modifier.align(Alignment.End)
                         ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.VolumeOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop Voice Audio")
+                            Text(if (uiState.isSpeaking) "Stop reading" else "Read aloud")
                         }
+                        Text(uiState.assistantReply, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
