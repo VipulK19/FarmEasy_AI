@@ -77,6 +77,10 @@ class DiseaseRepositoryImpl(
     private val preferences: PreferencesDataStore
 ) : DiseaseRepository {
     private val cloud = MutableStateFlow<List<CropDiseaseAnalysis>>(emptyList())
+    private val scanLock = kotlinx.coroutines.sync.Mutex()
+    private var lastDigest: ByteArray? = null
+    private var lastReportId: String? = null
+    private var lastScanTime = 0L
 
     override fun getAnalysisHistory() = kotlinx.coroutines.flow.combine(cloud, diseaseDao.historyFlow) { recent, legacy ->
         recent + legacy.filter { it.cropName != it.topPrediction.conditionName }
@@ -92,9 +96,23 @@ class DiseaseRepositoryImpl(
         return try {
             val (jpeg, local, route) = classifier.prepare(requireNotNull(imageUriString))
             val language = preferences.preferencesFlow.first().selectedLanguage
-            val analysis = reports.analyze(jpeg, local, language, route)
-            if (analysis.saved) cloud.value = listOf(analysis) + cloud.value.take(49)
-            Result.success(analysis)
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(jpeg)
+            scanLock.withLock {
+                // Reopening the last saved scan should not spend another request.
+                val previous = cloud.value.firstOrNull { it.id == lastReportId && it.language == language }
+                if (previous != null && digest.contentEquals(lastDigest) &&
+                    android.os.SystemClock.elapsedRealtime() - lastScanTime < 600_000L) {
+                    return@withLock Result.success(previous)
+                }
+                val analysis = reports.analyze(jpeg, local, language, route)
+                if (analysis.saved) {
+                    cloud.value = listOf(analysis) + cloud.value.take(49)
+                    lastDigest = digest
+                    lastReportId = analysis.id
+                    lastScanTime = android.os.SystemClock.elapsedRealtime()
+                }
+                Result.success(analysis)
+            }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
     }

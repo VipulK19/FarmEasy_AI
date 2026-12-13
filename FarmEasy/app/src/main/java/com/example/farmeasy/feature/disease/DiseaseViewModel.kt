@@ -22,6 +22,8 @@ sealed interface AnalysisState {
 data class DiseaseUiState(
     val language: String = "English",
     val photo: ByteArray? = null,
+    val retrySeconds: Int = 0,
+    val accountLimit: Boolean = false,
     val historyError: Boolean = false,
     val imageUriString: String? = null,
     val isAnalyzing: Boolean = false,
@@ -111,7 +113,7 @@ class DiseaseViewModel(
 
     private fun analyze() {
         val s = _uiState.value
-        if (s.isAnalyzing) return
+        if (s.isAnalyzing || s.retrySeconds > 0) return
         if (s.imageUriString.isNullOrBlank()) {
             val msg = "Please select an image to identify."
             _uiState.update {
@@ -143,6 +145,18 @@ class DiseaseViewModel(
                     )
                 }
             } else {
+                val limit = result.exceptionOrNull() as? com.example.farmeasy.data.remote.groq.CropRateLimit
+                if (limit != null) {
+                    val until = android.os.SystemClock.elapsedRealtime() + limit.seconds * 1000L
+                    _uiState.update { it.copy(isAnalyzing = false, errorMessage = null,
+                        retrySeconds = limit.seconds, accountLimit = limit.account, analysisState = AnalysisState.Idle) }
+                    while (_uiState.value.retrySeconds > 0) {
+                        kotlinx.coroutines.delay(1000)
+                        val left = (until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0)
+                        _uiState.update { it.copy(retrySeconds = ((left + 999) / 1000).toInt()) }
+                    }
+                    return@launch
+                }
                 val errMessage = result.exceptionOrNull()?.message ?: "Analysis could not be completed."
                 val isLowConf = result.exceptionOrNull() is UnrecognizedCropImage
                 val state = if (isLowConf) AnalysisState.LowConfidence(errMessage) else AnalysisState.Error(errMessage)

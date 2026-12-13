@@ -31,6 +31,8 @@ private data class Assessment(val status: String, val crop: String = "", val par
 @Serializable
 private data class HistoryRow(val id: String, val report: CropDiseaseAnalysis)
 
+class CropRateLimit(val account: Boolean, val seconds: Int) : Exception("limit")
+
 class CropReportService(
     private val client: HttpClient,
     private val auth: AuthRepositoryImpl,
@@ -67,8 +69,13 @@ class CropReportService(
                 setBody(payload)
             }
             when (response.status.value) {
-                401, 403 -> error("auth")
-                429 -> error("limit")
+                401 -> error("auth")
+                403 -> error("profile")
+                429 -> {
+                    val code = runCatching { response.body<JsonObject>()["error"]?.jsonPrimitive?.content }.getOrNull()
+                    val seconds = response.headers["Retry-After"]?.toIntOrNull()?.coerceIn(1, 86400) ?: 60
+                    throw CropRateLimit(code == "account_hourly", seconds)
+                }
                 200 -> Unit
                 else -> error("provider")
             }

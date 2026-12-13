@@ -184,11 +184,24 @@ fun DiseaseDetectionScreen(
             PrimaryButton(
                 text = t("Check health & save", "जाँचें और सहेजें", "तपासा आणि जतन करा"),
                 onClick = { onEvent(DiseaseUiEvent.AnalyzeClicked) },
-                enabled = uiState.imageUriString != null,
+                enabled = uiState.imageUriString != null && uiState.retrySeconds == 0 && !uiState.isAnalyzing,
                 isLoading = uiState.isAnalyzing,
                 icon = Icons.Default.Search
             )
 
+            if (uiState.retrySeconds > 0) {
+                val delay = "%d:%02d".format(uiState.retrySeconds / 60, uiState.retrySeconds % 60)
+                val message = if (uiState.accountLimit) {
+                    t("You’ve used this hour’s 20 scans and chat requests. Try again in $delay.",
+                        "इस घंटे की 20 जाँच और चैट की सीमा पूरी हुई। $delay बाद फिर प्रयास करें।",
+                        "या तासातील 20 तपासण्या आणि चॅटची मर्यादा संपली. $delay नंतर पुन्हा प्रयत्न करा.")
+                } else {
+                    t("The AI service is busy. Keep this photo and try again in $delay.",
+                        "AI सेवा व्यस्त है। इसी फोटो से $delay बाद फिर प्रयास करें।",
+                        "AI सेवा व्यस्त आहे. याच फोटोसह $delay नंतर पुन्हा प्रयत्न करा.")
+                }
+                Text(message, modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
+            }
             if (uiState.isAnalyzing) Text(t("Checking the photo and preparing advice…", "फोटो की जाँच और सलाह तैयार हो रही है…", "फोटो तपासून सल्ला तयार करत आहोत…"))
             if (uiState.errorMessage != null) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -206,7 +219,7 @@ fun DiseaseDetectionScreen(
                         Text(
                             text = when {
                                 uiState.analysisState is AnalysisState.LowConfidence -> t("Uncertain. Try a sharp close-up of a single affected part. If symptoms persist, ask a local agronomist.", "पहचान स्पष्ट नहीं है। एक प्रभावित हिस्से की साफ तस्वीर लें। लक्षण बने रहें तो कृषि विशेषज्ञ से पूछें।", "निदान अनिश्चित आहे. एका बाधित भागाचा स्पष्ट फोटो घ्या. लक्षणे कायम असल्यास कृषी तज्ज्ञांचा सल्ला घ्या.")
-                                uiState.errorMessage == "limit" -> t("AI request limit reached. Try again later.", "सीमा पूरी हुई। बाद में प्रयास करें।", "मर्यादा संपली. पुन्हा थोड्या वेळाने प्रयत्न करा.")
+                                uiState.errorMessage == "profile" -> t("Complete your farmer profile to scan.", "जाँच के लिए अपनी प्रोफ़ाइल पूरी करें।", "तपासणीसाठी प्रोफाइल पूर्ण करा.")
                                 uiState.errorMessage == "auth" -> t("Sign in to check crop health.", "जाँच के लिए लॉग इन करें।", "तपासणीसाठी लॉग इन करा.")
                                 uiState.errorMessage == "photo" -> t("Could not load saved photo.", "फोटो नहीं खुला।", "फोटो उघडता आला नाही.")
                                 uiState.errorMessage == "delete" -> t("Could not delete. Retry.", "हटा नहीं सके। फिर कोशिश करें।", "हटवता आले नाही. पुन्हा प्रयत्न करा.")

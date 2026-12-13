@@ -18,7 +18,7 @@ const body = {image:"/9j/" + "A".repeat(128), language:"English"};
 async function run(candidate, extra = {}, response = advice) {
   let calls = 0;
   globalThis.fetch = async () => {
-    if (++calls === 1) return Response.json(true);
+    if (++calls === 1) return Response.json("reserved");
     return Response.json({choices:[{message:{content:JSON.stringify(calls === 2 ? candidate : response)}}]});
   };
   const result = await handler(new Request("https://example.invalid", {
@@ -61,4 +61,45 @@ test("unsafe sections are omitted and invalid requests rejected", async () => {
   assert.equal((await run(vision,{image:"bad"})).status,400);
   assert.equal((await run(vision,{language:"bad"})).status,400);
   assert.equal((await run(vision,{}, {...advice,title:"tomato"})).status,502);
+});
+
+test("hourly and profile blocks do not call Groq", async () => {
+  for (const [state, status] of [["profile", 403], ["hourly", 429]]) {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return Response.json(state); };
+    const res = await handler(new Request("https://example.invalid", {
+      method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify(body)
+    }));
+    assert.equal(res.status,status);
+    assert.equal(calls,1);
+    if (state === "hourly") {
+      assert.equal((await res.json()).error, "account_hourly");
+      const delay = Number(res.headers.get("Retry-After"));
+      assert.ok(delay >= 1 && delay <= 3600);
+    }
+  }
+});
+
+test("Groq failures refund exactly the reserved ticket and relay Retry-After", async () => {
+  for (const stage of ["vision","advice"]) {
+    const tickets = [];
+    let calls = 0;
+    globalThis.fetch = async (url, options) => {
+      if (url.includes("/rpc/")) {
+        tickets.push(JSON.parse(options.body).ticket);
+        return Response.json(url.includes("/reserve_") ? "reserved" : true);
+      }
+      if (++calls === 1 && stage === "advice")
+        return Response.json({choices:[{message:{content:JSON.stringify(vision)}}]});
+      return new Response(null, {status:429,headers:{"retry-after":"12.2"}});
+    };
+    const res = await handler(new Request("https://example.invalid", {
+      method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify(body)
+    }));
+    assert.equal(res.status,429);
+    assert.equal(res.headers.get("Retry-After"),"13");
+    assert.deepEqual(await res.json(), {error:"provider_"+stage,retryAfter:13});
+    assert.equal(tickets.length,2);
+    assert.ok(tickets[0] && tickets[0] === tickets[1]);
+  }
 });

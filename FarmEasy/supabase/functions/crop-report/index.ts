@@ -56,6 +56,23 @@ function compatible(local: unknown, crop: string, part: string, condition: strin
 const validText = (x: unknown) => typeof x === "string" && x.trim().length >= 3 && x.length <= 600 &&
   !/[\p{N}%<>]|https?:|\b(?:spray|fungicide|insecticide|pesticide|herbicide|dose|ppm|mg|ml|copper|sulfur|mancozeb)\b|फवार|कीटनाशक|छिड़क|मात्रा|बुरशीनाशक|दवा/iu.test(x);
 
+class ProviderLimit extends Error {
+  readonly seconds: number;
+  readonly stage: string;
+  constructor(seconds: number, stage: string) {
+    super("provider_429");
+    this.seconds = seconds;
+    this.stage = stage;
+  }
+}
+
+function limited(error: string, seconds: number) {
+  const delay = Math.max(1, Math.ceil(seconds));
+  return Response.json({ error, retryAfter: delay }, {
+    status: 429, headers: { "Cache-Control":"no-store", "Retry-After":String(delay) }
+  });
+}
+
 const respond = (status: number, body: Record<string, unknown>) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -100,29 +117,39 @@ Deno.serve(async (request) => {
   const groqKey = Deno.env.get("GROQ_API_KEY");
   if (!url || !key || !groqKey) return respond(503, { error: "Advisory not configured" });
 
+  const ticket = crypto.randomUUID();
+  const reserve = (action: "reserve" | "release") => fetch(url + "/rest/v1/rpc/" + action + "_crop_check", {
+    method: "POST",
+    headers: { apikey: key, Authorization: authorization, "Content-Type": "application/json" },
+    body: JSON.stringify({ ticket }),
+    signal: AbortSignal.timeout(5000),
+  });
+  let reserved = false;
+  let completed = false;
   try {
-    // PostgREST verifies the caller's JWT and atomically consumes their own allowance.
-    const quota = await fetch(url + "/rest/v1/rpc/consume_advisory_quota", {
-      method: "POST",
-      headers: { apikey: key, Authorization: authorization, "Content-Type": "application/json" },
-      body: "{}",
-      signal: AbortSignal.timeout(5000),
-    });
+    const quota = await reserve("reserve");
     if ([401, 403].includes(quota.status)) return respond(401, { error: "Sign in required" });
-    if (!quota.ok) return respond(503, { error: "Advisory temporarily unavailable" });
-    if (await quota.json() !== true) return respond(429, { error: "Advisory limit reached or onboarding is required" });
-
+    if (!quota.ok) return respond(503, { error: "quota_unavailable" });
+    const state = await quota.json();
+    if (state === "profile") return respond(403, { error:"profile_required" });
+    if (state === "hourly") return limited("account_hourly", 3600 - Date.now() % 3600000 / 1000);
+    if (state !== "reserved") return respond(503, { error: "quota_unavailable" });
+    reserved = true;
 
     async function generate(model: string, prompt: string, jpeg?: string) {
       const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST", signal: AbortSignal.timeout(30000),
         headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, temperature: 0, max_completion_tokens: 2200,
+        body: JSON.stringify({ model, temperature: 0, max_completion_tokens: jpeg ? 1300 : 1500,
           ...(model.startsWith("openai/") ? {reasoning_effort: "low"} : {}),
           response_format: {type:"json_object"}, messages: [{role:"user",content: jpeg ?
             [{type:"text",text:prompt}, {type:"image_url",image_url:{url:"data:image/jpeg;base64," + jpeg}}] : prompt}]
         })
       });
+      if (upstream.status === 429) {
+        const retry = Number(upstream.headers.get("retry-after"));
+        throw new ProviderLimit(Number.isFinite(retry) && retry > 0 ? retry : 60, jpeg ? "vision" : "advice");
+      }
       if (!upstream.ok) throw new Error(String(upstream.status));
       return JSON.parse((await upstream.json()).choices[0].message.content);
     }
@@ -130,7 +157,10 @@ Deno.serve(async (request) => {
     const result = await generate(model, visionPrompt.replace("LANGUAGE", language), image);
     const { clear, crop, part, status, condition: candidate, observed } = result ?? {};
     let condition = candidate;
-    const uncertain = (reason: string) => respond(200, {status:"uncertain", reason});
+    const uncertain = (reason: string) => {
+      completed = true;
+      return respond(200, {status:"uncertain", reason});
+    };
     if (clear !== true || !crops.includes(crop) || !parts.includes(part) ||
         !Object.hasOwn(groups, status) || !validText(observed) ||
         !(groups[status].includes(condition) || (status === "disease" && specific[crop]?.includes(condition))) ||
@@ -176,10 +206,19 @@ Nutrient stress requires testing before amendments. For nonspecific symptoms exp
     }
     for (const k of fields) if (!validText(advice[k])) advice[k] = fallback;
     if (language === "English") advice.title = condition;
+    completed = true;
     return respond(200, {crop, part, status, condition, observed, language,
       advice:Object.fromEntries(fields.map(k => [k, advice[k]]))});
   } catch (e) {
+    if (e instanceof ProviderLimit) return limited("provider_" + e.stage, e.seconds);
     const code = e instanceof Error ? e.message : "";
-    return respond(code === "429" ? 429 : 503, {error: /^\d{3}$/.test(code) ? "provider_" + code : "analysis_unavailable"});
+    return respond(503, {error: /^\d{3}$/.test(code) ? "provider_" + code : "analysis_unavailable"});
+  } finally {
+    if (reserved && !completed) {
+      try {
+        const release = await reserve("release");
+        if (!release.ok) console.warn("Crop quota release unavailable");
+      } catch { console.warn("Crop quota release timed out"); }
+    }
   }
 });
