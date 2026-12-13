@@ -61,21 +61,26 @@ data class Crop(
 /**
  * Single disease prediction with confidence
  */
+@kotlinx.serialization.Serializable
 data class DiseasePrediction(
     val conditionName: String,
     val scientificName: String = "",
-    val confidence: Float, // 0.0 to 1.0
-    val severity: String = "Moderate", // Low, Moderate, Severe
+    val confidence: Float?, // Raw leaf softmax, absent for vision-only assessments
+    val severity: String = "",
     val symptoms: String = "",
     val biologicalTreatment: String = "",
     val chemicalTreatment: String = "",
     val preventiveMeasures: String = "",
-    val rootCause: String = ""
+    val rootCause: String = "",
+    val damage: String = "",
+    val action: String = "",
+    val regional: String = ""
 )
 
-enum class CropImageKind { LEAF, PRODUCE }
+@kotlinx.serialization.Serializable
+enum class CropImageKind { LEAF, PRODUCE, PLANT }
 
-/** Identifies a produce item or describes a supported leaf condition. */
+@kotlinx.serialization.Serializable
 data class CropDiseaseAnalysis(
     val id: String = UUID.randomUUID().toString(),
     val cropName: String,
@@ -85,7 +90,12 @@ data class CropDiseaseAnalysis(
     val timestamp: Long = System.currentTimeMillis(),
     val isModelAvailable: Boolean = true,
     val isDemoResult: Boolean = false,
-    val imageKind: CropImageKind = CropImageKind.LEAF
+    val imageKind: CropImageKind = CropImageKind.LEAF,
+    val part: String = "leaf",
+    val status: String = "local",
+    val condition: String = "",
+    val language: String = "English",
+    val saved: Boolean = false
 )
 
 /**

@@ -17,3 +17,5 @@ local.properties
 *.pth
 *.keras
 temp_model_repo/
+__pycache__/
+/supabase/.temp/

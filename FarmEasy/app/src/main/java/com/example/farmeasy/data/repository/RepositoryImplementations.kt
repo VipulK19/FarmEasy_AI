@@ -73,74 +73,30 @@ class FarmRepositoryImpl(
 class DiseaseRepositoryImpl(
     private val classifier: CropDiseaseClassifier,
     private val diseaseDao: DiseaseDao,
-    private val groqService: GroqService? = null,
-    private val preferencesDataStore: PreferencesDataStore? = null
+    private val reports: com.example.farmeasy.data.remote.groq.CropReportService,
+    private val preferences: PreferencesDataStore
 ) : DiseaseRepository {
+    private val cloud = MutableStateFlow<List<CropDiseaseAnalysis>>(emptyList())
 
-    override fun getAnalysisHistory(): Flow<List<CropDiseaseAnalysis>> = diseaseDao.historyFlow
+    override fun getAnalysisHistory() = kotlinx.coroutines.flow.combine(cloud, diseaseDao.historyFlow) { recent, legacy ->
+        recent + legacy.filter { it.cropName != it.topPrediction.conditionName }
+    }
+
+    override suspend fun refreshReports() = reports.history().map { cloud.value = it }
+    override suspend fun photo(id: String) = reports.photo(id)
+    override suspend fun remove(id: String) = reports.remove(id).map {
+        cloud.value = cloud.value.filterNot { row -> row.id == id }
+    }
 
     override suspend fun analyzeCrop(cropName: String, imageUriString: String?): Result<CropDiseaseAnalysis> {
         return try {
-            val baseAnalysis = classifier.classifyImage(imageUriString)
-            if (baseAnalysis.imageKind == CropImageKind.PRODUCE) return Result.success(baseAnalysis)
-
-            var finalAnalysis = baseAnalysis
-            if (!baseAnalysis.topPrediction.conditionName.endsWith(" - healthy", ignoreCase = true) &&
-                groqService != null && preferencesDataStore != null
-            ) {
-                try {
-                    val prefs = preferencesDataStore.preferencesFlow.first()
-                    val detectedName = baseAnalysis.topPrediction.conditionName
-                    val confidencePct = (baseAnalysis.topPrediction.confidence * 100).toInt()
-
-                    val prompt = """
-                        A crop leaf classifier suggested "$detectedName" with a model score of $confidencePct%.
-
-                        Provide general agronomic guidance for this predicted condition in five sections using the exact English headings below, with the content in the requested language. Treat the prediction as tentative and ask the grower to confirm it before applying treatments.
-                        CAUSE: <likely cause category and agent, including water mold or pest where appropriate>
-                        SYMPTOMS: <specific visible signs the farmer can check on the plant>
-                        BIOLOGICAL: <condition-specific organic management including when there is no cure>
-                        CHEMICAL: <when to consult local agricultural extension about registered products and follow label directions>
-                        PREVENTIVE: <cultural practices, irrigation management, and crop sanitation>
-                    """.trimIndent()
-
-                    val aiResponse = groqService.getAgriculturalAdvice(
-                        prompt = prompt,
-                        language = prefs.selectedLanguage
-                    )
-
-                    val text = aiResponse.text
-                    if (text.isNotBlank() && !aiResponse.isDemoResponse) {
-                        val bioAdvice = extractSection(text, "BIOLOGICAL:") ?: baseAnalysis.topPrediction.biologicalTreatment
-                        val chemAdvice = extractSection(text, "CHEMICAL:") ?: baseAnalysis.topPrediction.chemicalTreatment
-                        val prevAdvice = extractSection(text, "PREVENTIVE:") ?: baseAnalysis.topPrediction.preventiveMeasures
-
-                        val updatedPrediction = baseAnalysis.topPrediction.copy(
-                            rootCause = extractSection(text, "CAUSE:") ?: baseAnalysis.topPrediction.rootCause,
-                            symptoms = extractSection(text, "SYMPTOMS:") ?: baseAnalysis.topPrediction.symptoms,
-                            biologicalTreatment = bioAdvice.ifBlank { baseAnalysis.topPrediction.biologicalTreatment },
-                            chemicalTreatment = chemAdvice.ifBlank { baseAnalysis.topPrediction.chemicalTreatment },
-                            preventiveMeasures = prevAdvice.ifBlank { baseAnalysis.topPrediction.preventiveMeasures }
-                        )
-                        finalAnalysis = baseAnalysis.copy(topPrediction = updatedPrediction)
-                    }
-                } catch (_: Exception) {}
-            }
-
-            diseaseDao.insert(finalAnalysis)
-            Result.success(finalAnalysis)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    private fun extractSection(fullText: String, header: String): String? {
-        val headings = Regex("(?im)^\\s*(CAUSE|SYMPTOMS|BIOLOGICAL|CHEMICAL|PREVENTIVE):")
-            .findAll(fullText).toList()
-        val index = headings.indexOfFirst { it.groupValues[1].equals(header.removeSuffix(":"), ignoreCase = true) }
-        if (index < 0) return null
-        val end = headings.getOrNull(index + 1)?.range?.first ?: fullText.length
-        return fullText.substring(headings[index].range.last + 1, end).trim().ifBlank { null }
+            val (jpeg, local, route) = classifier.prepare(requireNotNull(imageUriString))
+            val language = preferences.preferencesFlow.first().selectedLanguage
+            val analysis = reports.analyze(jpeg, local, language, route)
+            if (analysis.saved) cloud.value = listOf(analysis) + cloud.value.take(49)
+            Result.success(analysis)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
     }
 
     override suspend fun clearHistory(): Result<Unit> {

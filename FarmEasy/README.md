@@ -186,11 +186,13 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ### Crop disease model
 
+See [Crop health checks and results](ml/CROP_HEALTH.md) for deployment, private history, limitations, and field validation.
+
 The bundled TensorFlow Lite model is a float32 export of Ishan Madhusha's [MIT-licensed trained CNN](https://github.com/PAIshanMadusha/crop-disease-detection-cnn-model/tree/260154380e2c21a064d3c2caf122c2976b242178). The model expects raw RGB values (0–255) in a 128 × 128 image. Output indices follow the source model's 38-class order in `app/src/main/assets/crop_disease_labels.txt`.
 
-Before diagnosis, a separate MobileNetV2 classifier distinguishes 14 leaf crop types, 34 produce classes, and an unknown class. It uses ImageNet transfer learning, image augmentation, class weighting, and unrelated training examples. The produce dataset's capsicum and bell pepper folders share one label, as do corn and sweetcorn. For leaves, the two models must agree on the crop. Fruits and vegetables show an identification without triggering disease treatment or advisory.
+Before diagnosis, a separate MobileNetV2 classifier distinguishes 14 leaf crop types, 34 produce classes, and an unknown class. It uses ImageNet transfer learning, image augmentation, class weighting, and unrelated training examples. The produce dataset's capsicum and bell pepper folders share one label, as do corn and sweetcorn. For leaves, the two models must agree on the crop. The app checks produce and leaves through the authenticated crop-report function. A produce identity alone cannot produce a report.
 
-Uniform photos are rejected. A produce or disease prediction needs a score of at least 65% and a 15-point lead. For a top-ranked leaf route, the router sums the leaf scores, applies the same minimum and margin against the strongest non-leaf alternative, and requires its top crop to agree with the disease CNN. Unknown training samples and these thresholds reduce forced guesses. Other photographed objects can still land inside a supported class, and the model scores are not calibrated probabilities of correctness.
+Uniform photos are rejected. A local produce route or leaf condition needs a score of at least 65% and a 15-point lead. For a top-ranked leaf route, the router sums the leaf scores, applies the same minimum and margin against the strongest non-leaf alternative, and requires its top crop to agree with the disease CNN. Unknown training samples and these thresholds reduce forced guesses. Other photographed objects can still land inside a supported class, and the model scores are not calibrated probabilities of correctness.
 
 Training code lives in `ml/train_image_router.py`. The training data directory contains `produce.zip` using the [Kaggle train/validation/test folder structure](https://www.kaggle.com/datasets/kritikseth/fruit-and-vegetable-image-recognition), `leaves/{train,test}/<crop>/<image>` sampled from the [PlantVillage color manifests](https://huggingface.co/datasets/mohanty/PlantVillage), `unknown.parquet` from the [CIFAR-10 test parquet](https://huggingface.co/datasets/uoft-cs/cifar10), and `imagenette2-160.tgz` from [Imagenette](https://github.com/fastai/imagenette). Pass the ImageNet MobileNetV2 weights for alpha 0.75 and resolution 160 (no classification head) as the second argument. The script exports the model and matching label order together and evaluates the exported model. The packaged export used up to 50 training and six validation images per original produce folder, all available produce test images, and seven training and three test images per PlantVillage condition. The script removes exact decoded duplicates across splits.
 
@@ -206,7 +208,7 @@ From the `FarmEasy` directory, install NumPy, Pillow and either `ai-edge-litert`
 python ml/predict_disease.py app/src/androidTest/assets/sample_leaves/AppleScab2.JPG
 ```
 
-The JSON result distinguishes disease, healthy leaves, produce and uncertain photos. Configure `GROQ_API_KEY` in the environment to automatically request likely cause, visible signs, treatment and prevention for a disease label. The request contains the predicted label. The image stays local. The Android app calls the authenticated Groq Edge Function and displays built-in guidance when AI guidance is unavailable.
+The local Python utility distinguishes disease, pest, healthy leaves and uncertain photos. Produce is uncertain with a crop hint. Optional GROQ_API_KEY enables a text-only advisory for accepted local predictions. Android requires the authenticated image assessment for a new report and displays uncertainty or service errors when the check fails.
 
 For disease training, install TensorFlow and arrange separate plant-level splits under `data/{train,validation,test}/<label>/`, using the exact 38 folder names in `crop_disease_labels.txt`. Use a new output directory:
 

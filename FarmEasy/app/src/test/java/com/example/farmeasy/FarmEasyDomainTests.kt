@@ -280,6 +280,9 @@ open class FakeMarketplaceRepository : MarketplaceRepository {
 }
 
 open class FakeDiseaseRepository : com.example.farmeasy.domain.repository.DiseaseRepository {
+    override suspend fun refreshReports() = Result.success(Unit)
+    override suspend fun photo(id: String) = Result.success(byteArrayOf())
+    override suspend fun remove(id: String) = Result.success(Unit)
     override fun getAnalysisHistory(): Flow<List<CropDiseaseAnalysis>> = flowOf(emptyList())
     override suspend fun analyzeCrop(cropName: String, imageUriString: String?): Result<CropDiseaseAnalysis> {
         val top = DiseasePrediction("Test Blight", "Test", 0.9f, "Low", "", "", "", "")

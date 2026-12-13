@@ -22,6 +22,8 @@ class UnrecognizedCropImage(reason: String = "The image could not be identified.
     "Unrecognized Object. $reason Try a clear, close-up photo of one supported leaf, fruit, or vegetable."
 )
 
+data class PreparedCrop(val jpeg: ByteArray, val prediction: DiseasePrediction?, val route: String?)
+
 class CropDiseaseClassifier(private val context: Context) {
     companion object {
         private const val CONFIDENCE_THRESHOLD = 0.65f
@@ -71,19 +73,17 @@ class CropDiseaseClassifier(private val context: Context) {
 
     suspend fun classifyImage(imageUriString: String?): CropDiseaseAnalysis = withContext(Dispatchers.IO) {
         require(!imageUriString.isNullOrBlank()) { "Please select a crop photo." }
-        val bitmap = decodeImage(Uri.parse(imageUriString))
-        try {
-            val routes = predict(router, bitmap, ROUTER_SIZE, routeLabels.size)
-            val ranked = rank(routes)
-            val route = ranked.first()
-            val label = routeLabels[route]
-            when {
-                label.startsWith("produce:") && accepted(routes[route], routes[ranked[1]]) -> produceResult(imageUriString, label.substringAfter(':'), routes[route])
-                label.startsWith("leaf:") && confidentLeafGroup(routes) -> classifyLeaf(imageUriString, bitmap, label.substringAfter(':'))
-                else -> throw UnrecognizedCropImage("The top image category scored ${(routes[route] * 100).toInt()}%.")
-            }
-        } finally {
-            bitmap.recycle()
+        val bitmap = decodeCropImage(context, Uri.parse(imageUriString))
+        try { classifyBitmap(bitmap, imageUriString) } finally { bitmap.recycle() }
+    }
+
+    private fun classifyBitmap(bitmap: Bitmap, imageUriString: String,
+                               routes: FloatArray = predict(router, bitmap, ROUTER_SIZE, routeLabels.size)): CropDiseaseAnalysis {
+        val route = rank(routes).first()
+        val label = routeLabels[route]
+        return when {
+            label.startsWith("leaf:") && confidentLeafGroup(routes) -> classifyLeaf(imageUriString, bitmap, label.substringAfter(':'))
+            else -> throw UnrecognizedCropImage("No supported leaf condition.")
         }
     }
 
@@ -130,60 +130,42 @@ class CropDiseaseClassifier(private val context: Context) {
         return scores.indices.sortedByDescending { scores[it] }
     }
 
-    private fun produceResult(imageUri: String, label: String, confidence: Float): CropDiseaseAnalysis {
-        val name = label.replaceFirstChar { it.titlecase() }
-        return CropDiseaseAnalysis(
-            cropName = name,
-            imageUri = imageUri,
-            topPrediction = DiseasePrediction(conditionName = name, confidence = confidence, severity = ""),
-            imageKind = CropImageKind.PRODUCE
-        )
-    }
-
-    private fun decodeImage(uri: Uri): Bitmap {
-        val resolver = context.contentResolver
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        require(options.outWidth > 0 && options.outHeight > 0) {
-            "Couldn't open this image. Please select another crop photo."
-        }
-
-        val orientation = try {
-            resolver.openInputStream(uri)?.use {
-                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            }
-        } catch (_: IOException) {
-            null
-        }
-        options.inSampleSize = 1
-        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 2048
-        ) {
-            options.inSampleSize *= 2
-        }
-        options.inJustDecodeBounds = false
-        options.inPreferredConfig = Bitmap.Config.ARGB_8888
-        val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        requireNotNull(decoded) { "Couldn't open this image. Please select another crop photo." }
-        val transform = Matrix().apply {
-            when (orientation) {
-                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
-                ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
-                ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
-                ExifInterface.ORIENTATION_TRANSPOSE -> {
-                    setRotate(90f)
-                    postScale(-1f, 1f)
+    // Re-encoding strips EXIF, including GPS. Use the same decoded pixels for both checks.
+    suspend fun prepare(uri: String): PreparedCrop = withContext(Dispatchers.IO) {
+        val bitmap = decodeCropImage(context, Uri.parse(uri))
+        try {
+            val scale = minOf(1f, 768f / maxOf(bitmap.width, bitmap.height))
+            val resized = Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+            val jpeg = try {
+                if (minOf(resized.width, resized.height) < 96) throw UnrecognizedCropImage()
+                val pixels = IntArray(resized.width * resized.height)
+                resized.getPixels(pixels, 0, resized.width, 0, 0, resized.width, resized.height)
+                var sum = 0.0
+                var squares = 0.0
+                for (pixel in pixels) {
+                    val luma = ((pixel shr 16 and 255) * 3 + (pixel shr 8 and 255) * 6 + (pixel and 255)) / 10
+                    sum += luma
+                    squares += luma * luma
                 }
-                ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
-                ExifInterface.ORIENTATION_TRANSVERSE -> {
-                    setRotate(270f)
-                    postScale(-1f, 1f)
+                val mean = sum / pixels.size
+                if (mean !in 12.0..245.0 || squares / pixels.size - mean * mean < 64) throw UnrecognizedCropImage()
+                java.io.ByteArrayOutputStream().use {
+                    check(resized.compress(Bitmap.CompressFormat.JPEG, 82, it))
+                    it.toByteArray()
                 }
-                ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(270f)
+            } finally {
+                if (resized !== bitmap) resized.recycle()
             }
+            val routes = predict(router, bitmap, ROUTER_SIZE, routeLabels.size)
+            val ranked = rank(routes)
+            val route = routeLabels[ranked.first()].takeIf { accepted(routes[ranked[0]], routes[ranked[1]]) }
+            if (route == "unknown") throw UnrecognizedCropImage()
+            val candidate = try { classifyBitmap(bitmap, uri, routes).topPrediction } catch (_: UnrecognizedCropImage) { null }
+            PreparedCrop(jpeg, candidate, route)
+        } finally {
+            bitmap.recycle()
         }
-        val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, transform, true)
-        if (oriented !== decoded) decoded.recycle()
-        return oriented
     }
 
     private fun predict(engine: Interpreter, bitmap: Bitmap, size: Int, classes: Int): FloatArray {
@@ -258,7 +240,7 @@ class CropDiseaseClassifier(private val context: Context) {
             mites -> "Scout regularly in hot, dry weather and avoid unnecessary broad-spectrum insecticides."
             else -> "Inspect new growth regularly, clean tools, and avoid prolonged leaf wetness."
         }
-        val severity = if (isHealthy) "Healthy / No Infection" else "Severity not assessed"
+        val severity = ""
 
         val prediction = DiseasePrediction(
             conditionName = formattedTitle,
@@ -286,4 +268,50 @@ class CropDiseaseClassifier(private val context: Context) {
 
         return FormattedResult(cropName = crop, prediction = prediction)
     }
+}
+
+internal fun decodeCropImage(context: Context, uri: Uri, maxSide: Int = 2048): Bitmap {
+    val resolver = context.contentResolver
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    require(options.outWidth > 0 && options.outHeight > 0) {
+        "Couldn't open this image. Please select another crop photo."
+    }
+
+    val orientation = try {
+        resolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }
+    } catch (_: IOException) {
+        null
+    }
+    options.inSampleSize = 1
+    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > maxSide
+    ) {
+        options.inSampleSize *= 2
+    }
+    options.inJustDecodeBounds = false
+    options.inPreferredConfig = Bitmap.Config.ARGB_8888
+    val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    requireNotNull(decoded) { "Couldn't open this image. Please select another crop photo." }
+    val transform = Matrix().apply {
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                setRotate(90f)
+                postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                setRotate(270f)
+                postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(270f)
+        }
+    }
+    val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, transform, true)
+    if (oriented !== decoded) decoded.recycle()
+    return oriented
 }

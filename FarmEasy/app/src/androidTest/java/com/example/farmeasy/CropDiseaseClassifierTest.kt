@@ -8,7 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.farmeasy.core.ml.CropDiseaseClassifier
 import com.example.farmeasy.core.ml.UnrecognizedCropImage
 import com.example.farmeasy.domain.model.CropDiseaseAnalysis
-import com.example.farmeasy.domain.model.CropImageKind
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,7 +53,7 @@ class CropDiseaseClassifierTest {
             assertTrue(name, result.topPrediction.rootCause.isNotBlank())
             assertTrue(name, result.topPrediction.symptoms.isNotBlank())
             assertTrue(name, result.topPrediction.rootCause != result.topPrediction.symptoms)
-            val scores = (listOf(result.topPrediction) + result.alternativePredictions).map { it.confidence }
+            val scores = (listOf(result.topPrediction) + result.alternativePredictions).map { checkNotNull(it.confidence) }
             assertEquals(5, scores.size)
             assertTrue(name, scores.first() >= 0.65f)
             assertTrue(name, scores == scores.sortedDescending() && scores.sum() <= 1.001f)
@@ -77,13 +77,44 @@ class CropDiseaseClassifierTest {
     }
 
     @Test
-    fun identifiesFruitAndVegetableWithoutDiseaseAdvice() = runBlocking {
+    fun neverReportsProduceIdentityAsDiagnosis() = runBlocking {
         for (name in listOf("Apple", "Carrot")) {
-            val result = classifyAsset("sample_produce/${name.lowercase()}.jpg")
-            assertEquals(name, result.topPrediction.conditionName)
-            assertEquals(CropImageKind.PRODUCE, result.imageKind)
-            assertTrue(result.topPrediction.chemicalTreatment.isEmpty())
+            val result = runCatching { classifyAsset("sample_produce/${name.lowercase()}.jpg") }
+            assertTrue(result.exceptionOrNull() is UnrecognizedCropImage)
         }
+    }
+
+    // Only opt in on a signed-in device. Never send a user's own photo.
+    @Test
+    fun privateReportRoundTrip() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("liveCrop") == "true")
+        val app = context.applicationContext as FarmEasyApplication
+        app.auth.restore().getOrThrow()
+        val user = checkNotNull(app.auth.getCurrentFarmer().value) { "Sign in before running liveCrop" }
+        val repository = app.containerFor(user).diseaseRepository
+        val image = File.createTempFile("health-", ".jpg", context.cacheDir)
+        try {
+            instrumentation.context.assets.open("sample_produce/carrot.jpg").use { source ->
+                image.outputStream().use { source.copyTo(it) }
+            }
+            val report = repository.analyzeCrop("", Uri.fromFile(image).toString()).getOrThrow()
+            assertTrue("Saving failed", report.saved)
+            try {
+                assertEquals("Carrot", report.cropName)
+                assertTrue(report.topPrediction.confidence == null)
+                assertTrue(report.topPrediction.conditionName != report.cropName)
+                assertTrue(report.topPrediction.action.isNotBlank())
+                repository.refreshReports().getOrThrow()
+                val stored = repository.getAnalysisHistory().first().first { it.id == report.id }
+                assertEquals(report, stored)
+                assertTrue(repository.photo(report.id).getOrThrow().size > 100)
+            } finally {
+                repository.remove(report.id).getOrThrow()
+            }
+        } finally {
+            image.delete()
+        }
+        Unit
     }
 
     @Test

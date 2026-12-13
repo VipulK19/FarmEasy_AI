@@ -350,17 +350,8 @@ fun DiseaseResultCard(
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold
             )
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (analysis.topPrediction.confidence > 0.8f) StatusSuccess.copy(alpha = 0.15f) else StatusWarning.copy(alpha = 0.15f)
-            ) {
-                Text(
-                    text = "${(analysis.topPrediction.confidence * 100).toInt()}% Confidence",
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (analysis.topPrediction.confidence > 0.8f) StatusSuccess else StatusWarning,
-                    fontWeight = FontWeight.Bold
-                )
+            analysis.topPrediction.confidence?.let { score ->
+                Text("${(score * 100).toInt()}% · TFLite", style = MaterialTheme.typography.labelMedium)
             }
         }
 

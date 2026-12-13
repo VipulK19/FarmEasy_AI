@@ -72,7 +72,8 @@ class Pipeline:
         route = self.router.labels[best]
         route_pct = round(float(routes[best]) * 100, 1)
         if route.startswith("produce:") and accepted(routes[best], routes[second]):
-            return {"status": "produce", "label": route[8:], "confidence_pct": route_pct}
+            return {"status": "uncertain", "crop": route[8:], "router_confidence_pct": route_pct,
+                    "reason": "Produce identity only. Requires visual health assessment."}
         if not self.leaves[best] or not accepted(routes[self.leaves].sum(), routes[~self.leaves].max()):
             return {"status": "uncertain", "reason": "image routing", "router_confidence_pct": route_pct}
         scores = self.disease.scores(load_rgb(path, self.disease.size))
@@ -83,7 +84,8 @@ class Pipeline:
         if crop != route[5:] or not accepted(scores[best], scores[second]):
             return {"status": "uncertain", "reason": "crop disagreement or low disease score",
                     "candidate": label, "confidence_pct": pct}
-        return {"status": "healthy" if condition.lower() == "healthy" else "disease",
+        status = "healthy" if condition.lower() == "healthy" else "pest" if "mite" in condition.lower() else "disease"
+        return {"status": status, "part": "leaf",
                 "label": label, "confidence_pct": pct}
 
 
@@ -91,7 +93,7 @@ def advisory(label, key):
     fields = ("root_cause", "visible_symptoms", "treatment", "prevention")
     prompt = (f"The provisional leaf classification is {label}. Give a farmer a JSON object with "
               f"four nonempty text fields: {', '.join(fields)}. Identify the likely cause category, "
-              "describe signs to check, and give practical management steps. Avoid dosages. "
+              "describe signs to check, and give practical management steps. For healthy leaves provide maintenance only. Exclude chemicals and dosages. "
               "Recommend local confirmation before treatment. Do not claim to have examined the photo.")
     payload = {"model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
                "messages": [{"role": "user", "content": prompt}],
@@ -113,7 +115,7 @@ def main():
     parser.add_argument("--assets", type=Path, default=ASSETS)
     args = parser.parse_args()
     result = Pipeline(args.assets).predict(args.photo)
-    if result["status"] == "disease":
+    if result["status"] != "uncertain":
         key = os.getenv("GROQ_API_KEY")
         if key:
             try:

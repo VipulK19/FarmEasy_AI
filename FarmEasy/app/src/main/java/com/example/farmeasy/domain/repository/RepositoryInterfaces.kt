@@ -24,6 +24,9 @@ interface FarmRepository {
 }
 
 interface DiseaseRepository {
+    suspend fun refreshReports(): Result<Unit>
+    suspend fun photo(id: String): Result<ByteArray>
+    suspend fun remove(id: String): Result<Unit>
     fun getAnalysisHistory(): Flow<List<CropDiseaseAnalysis>>
     suspend fun analyzeCrop(cropName: String, imageUriString: String?): Result<CropDiseaseAnalysis>
     suspend fun clearHistory(): Result<Unit>
