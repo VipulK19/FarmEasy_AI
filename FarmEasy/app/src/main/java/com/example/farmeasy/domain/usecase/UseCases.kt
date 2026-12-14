@@ -117,7 +117,8 @@ class AssessSoilUseCase(private val repository: SoilRepository) {
  */
 class GetWeatherUseCase(private val repository: WeatherRepository) {
     operator fun invoke(): Flow<WeatherReport> = repository.getWeather()
-    suspend fun refresh(lat: Double, lng: Double): Result<WeatherReport> = repository.refreshWeather(lat, lng)
+    suspend fun refresh(region: RegionContext?, selected: WeatherPlace? = null, reset: Boolean = false) =
+        repository.refreshWeather(region, selected, reset)
 }
 
 /**

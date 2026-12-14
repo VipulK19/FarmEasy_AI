@@ -37,7 +37,8 @@ class CropRateLimit(val account: Boolean, val seconds: Int) : Exception("limit")
 class CropReportService(
     private val client: HttpClient,
     private val auth: AuthRepositoryImpl,
-    private val meteo: OpenMeteoService
+    private val meteo: OpenMeteoService,
+    private val placeFinder: com.example.farmeasy.data.remote.weather.PlaceFinder
 ) {
     private val base get() = auth.projectNamespace
     private val table get() = "$base/rest/v1/disease_analyses"
@@ -51,10 +52,11 @@ class CropReportService(
     suspend fun analyze(jpeg: ByteArray, local: DiseasePrediction?, language: String, route: String?, knownCrop: String?): CropDiseaseAnalysis {
         val farmer = auth.getCurrentFarmer().value ?: error("auth")
         val region = farmer.region
-        val weather = if (region?.latitude != null && region.longitude != null) {
+        val weather = if (region != null) {
             try {
                 withTimeoutOrNull(4500) {
-                    val w = meteo.fetchWeather(region.latitude, region.longitude)
+                    val home = placeFinder.home(region) ?: return@withTimeoutOrNull null
+                    val w = meteo.fetchWeather(home.lat, home.lng)
                     listOf(w.temperatureCelsius, w.humidityPercent.toDouble(), w.precipitationMm)
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { null }

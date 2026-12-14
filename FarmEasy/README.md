@@ -184,6 +184,14 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ---
 
+### Village weather
+
+Home uses the profile village, district and state. If a unique match is unavailable, open Weather and search for a village or nearby town. Tap the matching place. **Change village or city** lets you change the forecast without changing your profile. **Use profile village** restores the automatic choice.
+
+Place names are sent to [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api), with Android Geocoder as a fallback. The optional **Use my current location** button requests approximate location once and rounds the position to two decimal places for the forecast. No background tracking is used. The selected forecast location is remembered in account-specific preferences on the phone. The farm form stores the selected settlement's location, not a surveyed parcel boundary. Crop reports use the profile region for weather so travel does not change the agricultural context.
+
+Run WeatherPlaceTest for matching rules. WeatherLocationTest with instrumentation argument `-e liveWeather true` uses public locations and separate preferences to check a seven-day forecast, place changes and reset.
+
 ### Crop disease model
 
 See [Crop health checks and results](ml/CROP_HEALTH.md) for deployment, private history, limitations, and field validation.

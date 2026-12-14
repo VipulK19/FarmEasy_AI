@@ -89,9 +89,7 @@ class DashboardViewModel(
     }
 
     private suspend fun refreshRegionWeather(region: RegionContext?) {
-        val latitude = region?.latitude ?: return
-        val longitude = region.longitude ?: return
-        weatherRepository.refreshWeather(latitude, longitude)
+        weatherRepository.refreshWeather(region)
     }
 
     private fun refresh() {

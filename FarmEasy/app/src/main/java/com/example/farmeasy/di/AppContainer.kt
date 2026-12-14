@@ -48,7 +48,7 @@ interface AppContainer {
 class DefaultAppContainer(
     private val context: Context,
     override val authRepository: AuthRepositoryImpl,
-    databaseName: String,
+    private val databaseName: String,
     isDemo: Boolean
 ) : AppContainer {
 
@@ -66,6 +66,7 @@ class DefaultAppContainer(
     private val preferencesDataStore = PreferencesDataStore(context)
 
     // Remote Services
+    private val placeFinder = com.example.farmeasy.data.remote.weather.PlaceFinder(context)
     private val openMeteoService = OpenMeteoService(httpClient)
     private val groqService = GroqService(httpClient, authRepository)
 
@@ -86,7 +87,7 @@ class DefaultAppContainer(
 
     override val diseaseRepository: DiseaseRepository by lazy {
         DiseaseRepositoryImpl(diseaseClassifier, diseaseDao,
-            com.example.farmeasy.data.remote.groq.CropReportService(httpClient, authRepository, openMeteoService),
+            com.example.farmeasy.data.remote.groq.CropReportService(httpClient, authRepository, openMeteoService, placeFinder),
             preferencesDataStore)
     }
 
@@ -111,7 +112,9 @@ class DefaultAppContainer(
     }
 
     override val weatherRepository: WeatherRepository by lazy {
-        WeatherRepositoryImpl(openMeteoService)
+        WeatherRepositoryImpl(openMeteoService,
+            placeFinder,
+            context.getSharedPreferences("weather_$databaseName", Context.MODE_PRIVATE))
     }
 
     override val chatRepository: ChatRepository by lazy {

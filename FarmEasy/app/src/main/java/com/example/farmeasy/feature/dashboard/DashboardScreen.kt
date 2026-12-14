@@ -74,12 +74,18 @@ fun DashboardScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Weather Card
             if (uiState.weather.lastUpdated > 0L) WeatherCard(
                 weather = uiState.weather,
                 onRefresh = { onEvent(DashboardUiEvent.RefreshData) },
                 onClick = { onNavigate(Screen.Weather.route) }
-            )
+            ) else OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onNavigate(Screen.Weather.route) }
+            ) {
+                Icon(Icons.Default.WbSunny, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Check my village weather")
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 

@@ -292,21 +292,45 @@ class MarketplaceRepositoryImpl(
 }
 
 class WeatherRepositoryImpl(
-    private val openMeteoService: OpenMeteoService
+    private val service: OpenMeteoService,
+    private val finder: com.example.farmeasy.data.remote.weather.PlaceFinder,
+    private val preferences: android.content.SharedPreferences
 ) : WeatherRepository {
-    private val weatherFlow = MutableStateFlow(WeatherReport(locationName = "", lastUpdated = 0))
+    private val empty = WeatherReport(locationName = "", lastUpdated = 0)
+    private val weatherFlow = MutableStateFlow(empty)
     private val weatherLock = kotlinx.coroutines.sync.Mutex()
-    private val cache = mutableMapOf<Pair<Double, Double>, WeatherReport>()
+    private val cache = mutableMapOf<WeatherPlace, WeatherReport>()
+    private val json = kotlinx.serialization.json.Json
+    private var lastRegion: RegionContext? = null
+    private var resolved: WeatherPlace? = null
 
     override fun getWeather(): Flow<WeatherReport> = weatherFlow
 
-    override suspend fun refreshWeather(latitude: Double, longitude: Double): Result<WeatherReport> {
+    override suspend fun refreshWeather(region: RegionContext?, selected: WeatherPlace?, reset: Boolean): Result<WeatherReport> {
         return weatherLock.withLock {
-            val location = latitude to longitude
-            weatherFlow.value = cache[location]?.copy(isCached = true)
-                ?: WeatherReport(locationName = "", lastUpdated = 0)
             try {
-                val fresh = openMeteoService.fetchWeather(latitude, longitude)
+                if (reset || lastRegion != region) {
+                    resolved = null
+                    lastRegion = region
+                    weatherFlow.value = empty
+                }
+                val key = listOf(region?.locality, region?.district, region?.state, region?.pinCode).joinToString("|")
+                if (reset) preferences.edit().remove("place").apply()
+                if (selected != null) {
+                    require(selected.valid)
+                    preferences.edit().putString("region", key)
+                        .putString("place", json.encodeToString(WeatherPlace.serializer(), selected)).apply()
+                    resolved = selected
+                }
+                if (resolved == null && preferences.getString("region", null) == key) {
+                    resolved = preferences.getString("place", null)?.let {
+                        runCatching { json.decodeFromString(WeatherPlace.serializer(), it) }.getOrNull()?.takeIf { p -> p.valid }
+                    }
+                }
+                val location = resolved ?: region?.let { finder.home(it) } ?: error("choose")
+                resolved = location
+                weatherFlow.value = cache[location]?.copy(isCached = true) ?: empty.copy(locationName = location.label)
+                val fresh = service.fetchWeather(location.lat, location.lng).copy(locationName = location.label)
                 cache[location] = fresh
                 weatherFlow.value = fresh
                 Result.success(fresh)

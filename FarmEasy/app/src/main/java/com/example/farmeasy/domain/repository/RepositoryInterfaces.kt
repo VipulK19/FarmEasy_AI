@@ -67,7 +67,7 @@ interface MarketplaceRepository {
 
 interface WeatherRepository {
     fun getWeather(): Flow<WeatherReport>
-    suspend fun refreshWeather(latitude: Double, longitude: Double): Result<WeatherReport>
+    suspend fun refreshWeather(region: RegionContext?, selected: WeatherPlace? = null, reset: Boolean = false): Result<WeatherReport>
 }
 
 interface ChatRepository {

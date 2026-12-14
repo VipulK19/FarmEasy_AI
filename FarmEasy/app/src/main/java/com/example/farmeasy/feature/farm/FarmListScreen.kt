@@ -152,7 +152,7 @@ private fun FarmParcelCard(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Location: ${farm.locationName} (${"%.3f".format(farm.latitude)}, ${"%.3f".format(farm.longitude)})",
+            text = farm.locationName,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
