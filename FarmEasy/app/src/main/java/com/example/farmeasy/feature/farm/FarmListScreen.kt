@@ -131,7 +131,7 @@ private fun FarmParcelCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = farm.name,
                     style = MaterialTheme.typography.titleLarge,
@@ -168,6 +168,7 @@ private fun FarmParcelCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
+                    modifier = Modifier.weight(1f),
                     text = "Cultivated Crops (${crops.size}):",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
@@ -218,7 +219,7 @@ private fun FarmParcelCard(
                             }
                             IconButton(
                                 onClick = { onDeleteCrop(crop) },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,

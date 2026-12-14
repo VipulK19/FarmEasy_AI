@@ -1,9 +1,8 @@
 package com.example.farmeasy.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -49,21 +48,37 @@ fun FarmEasyNavGraph(
         Screen.Profile.route
     )
 
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun navigate(route: String) {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+        val from = navController.currentDestination?.route
+        if (route == from) return
+        if (route in bottomNavRoutes) {
+            if (from == Screen.VoiceAssistant.route) navController.popBackStack()
+            if (navController.currentDestination?.route == route) return
+            if (route == Screen.Home.route && navController.popBackStack(route, inclusive = false, saveState = true)) return
+            navController.navigate(route) {
+                popUpTo(Screen.Home.route) { saveState = true }
+                launchSingleTop = true
+                restoreState = route != Screen.Home.route
+            }
+        } else {
+            navController.navigate(route) {
+                if (from == Screen.VoiceAssistant.route) {
+                    popUpTo(Screen.VoiceAssistant.route) { inclusive = true }
+                }
+                launchSingleTop = true
+            }
+        }
+    }
+
     Scaffold(
+        modifier = Modifier.imePadding(),
         bottomBar = {
             if (currentRoute in bottomNavRoutes) {
-                FarmEasyBottomNavigation(
-                    currentRoute = currentRoute,
-                    onNavigate = { route ->
-                        if (route != currentRoute) {
-                            navController.navigate(route) {
-                                popUpTo(Screen.Home.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    }
-                )
+                FarmEasyBottomNavigation(currentRoute, ::navigate)
             }
         }
     ) { innerPadding ->
@@ -71,6 +86,7 @@ fun FarmEasyNavGraph(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             NetworkStatusIndicator(isOnline = isOnline)
 
@@ -86,7 +102,7 @@ fun FarmEasyNavGraph(
                         DashboardScreen(
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
-                            onNavigate = { route -> navController.navigate(route) }
+                            onNavigate = ::navigate
                         )
                     }
 
@@ -125,7 +141,7 @@ fun FarmEasyNavGraph(
                     // Services Hub
                     composable(Screen.Services.route) {
                         ServicesScreen(
-                            onNavigate = { route -> navController.navigate(route) }
+                            onNavigate = ::navigate
                         )
                     }
 
@@ -234,12 +250,7 @@ fun FarmEasyNavGraph(
                         VoiceAssistantScreen(
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
-                            onNavigate = { route ->
-                                navController.navigate(route) {
-                                    popUpTo(Screen.VoiceAssistant.route) { inclusive = true }
-                                    launchSingleTop = true
-                                }
-                            },
+                            onNavigate = ::navigate,
                             onNavigateBack = { navController.popBackStack() }
                         )
                     }

@@ -293,7 +293,7 @@ private fun SoilResultSection(
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 assessment.recommendedCrops.forEach { crop ->
                     SuggestionChip(
                         onClick = {},

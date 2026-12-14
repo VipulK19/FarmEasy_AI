@@ -4,6 +4,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -12,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +39,7 @@ fun FarmEasyTopBar(
         title = {
             Text(
                 text = title,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -81,6 +89,25 @@ fun FarmEasyBottomNavigation(
         BottomNavItem(Screen.Profile.route, "Profile", Icons.Default.Person)
     )
 
+    if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) {
+        Surface(tonalElevation = 4.dp) {
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup()) {
+                items.forEach { item ->
+                    val selected = currentRoute == item.route
+                    Box(
+                        Modifier.weight(1f).height(48.dp).testTag("tab-${item.label}").selectable(
+                            selected = selected, role = Role.Tab, onClick = { onNavigate(item.route) }
+                        ), contentAlignment = Alignment.Center
+                    ) {
+                        Icon(item.icon, item.label, tint = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        return
+    }
+
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 4.dp
@@ -88,6 +115,7 @@ fun FarmEasyBottomNavigation(
         items.forEach { item ->
             val isSelected = currentRoute == item.route
             NavigationBarItem(
+                modifier = Modifier.testTag("tab-${item.label}"),
                 selected = isSelected,
                 onClick = { onNavigate(item.route) },
                 icon = {
@@ -99,6 +127,7 @@ fun FarmEasyBottomNavigation(
                 label = {
                     Text(
                         text = item.label,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelMedium,
                         fontSize = 11.sp
                     )
@@ -141,6 +170,22 @@ fun NetworkStatusIndicator(isOnline: Boolean) {
                     style = MaterialTheme.typography.labelSmall
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun LanguageChoices(selected: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+    ) {
+        listOf("English", "Hindi", "Marathi").forEach { language ->
+            FilterChip(
+                selected = selected == language,
+                onClick = { onSelect(language) },
+                label = { Text(language, maxLines = 1, softWrap = false) }
+            )
         }
     }
 }

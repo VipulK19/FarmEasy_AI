@@ -53,7 +53,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = "Namaste, ${uiState.farmer?.name?.split(" ")?.firstOrNull() ?: "Kisan"}!",
                         style = MaterialTheme.typography.headlineMedium,
@@ -153,7 +153,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Terrain,
                             contentDescription = null,
@@ -242,7 +242,7 @@ private fun QuickActionCard(
 ) {
     Card(
         modifier = modifier
-            .height(100.dp)
+            .heightIn(min = 100.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
         colors = CardDefaults.cardColors(containerColor = backgroundColor)

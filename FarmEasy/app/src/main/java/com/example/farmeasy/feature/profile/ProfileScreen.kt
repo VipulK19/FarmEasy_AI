@@ -73,7 +73,7 @@ fun ProfileScreen(
                 ) {
                     FarmerAvatar(name = uiState.farmer?.name ?: "Kisan", size = 64.dp)
                     Spacer(modifier = Modifier.width(16.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             text = uiState.farmer?.name ?: "Farmer",
                             style = MaterialTheme.typography.titleLarge,
@@ -107,14 +107,8 @@ fun ProfileScreen(
             FarmEasyCard {
                 Text(text = "Advisory Language", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("English", "Hindi", "Marathi").forEach { lang ->
-                        FilterChip(
-                            selected = uiState.preferences.selectedLanguage == lang,
-                            onClick = { onEvent(ProfileUiEvent.LanguageChanged(lang)) },
-                            label = { Text(lang) }
-                        )
-                    }
+                com.example.farmeasy.ui.components.LanguageChoices(uiState.preferences.selectedLanguage) {
+                    onEvent(ProfileUiEvent.LanguageChanged(it))
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -126,7 +120,7 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(text = "Dark Theme", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(text = "High-contrast nighttime view", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                     }
@@ -143,7 +137,7 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(text = "Spoken Audio Readout", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(text = "Read assistant responses using Text-to-Speech", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                     }
@@ -169,7 +163,7 @@ fun ProfileScreen(
                 onClick = { onEvent(ProfileUiEvent.ShowLogoutDialog) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))

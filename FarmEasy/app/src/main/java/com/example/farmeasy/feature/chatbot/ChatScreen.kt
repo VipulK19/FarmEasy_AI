@@ -4,7 +4,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,11 +40,20 @@ fun ChatScreen(
     suggestedQuestions: List<String>,
     onEvent: (ChatUiEvent) -> Unit
 ) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val typing = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    fun send() {
+        if (uiState.inputPrompt.isBlank() || uiState.isLoading) return
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+        onEvent(ChatUiEvent.SendMessage)
+    }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(uiState.messages.size, uiState.isLoading) {
+    LaunchedEffect(uiState.messages.size, uiState.isLoading, typing) {
         if (uiState.messages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.messages.size - 1)
+            listState.animateScrollToItem(if (uiState.isLoading) uiState.messages.size else uiState.messages.lastIndex)
         }
     }
 
@@ -61,7 +69,7 @@ fun ChatScreen(
 
     Scaffold(
         topBar = {
-            FarmEasyTopBar(
+            if (!typing) FarmEasyTopBar(
                 title = "AI Kisan Advisor",
                 actions = {
                     if (uiState.isSpeaking) {
@@ -78,32 +86,14 @@ fun ChatScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .imePadding()
+                .consumeWindowInsets(padding)
         ) {
-            // Language selector row
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Response Language:",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("English", "Hindi", "Marathi").forEach { lang ->
-                            FilterChip(
-                                selected = uiState.selectedLanguage == lang,
-                                onClick = { onEvent(ChatUiEvent.LanguageSelected(lang)) },
-                                label = { Text(lang, fontSize = 12.sp) }
-                            )
+            if (!typing) {
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Text("Response language", style = MaterialTheme.typography.labelLarge)
+                        com.example.farmeasy.ui.components.LanguageChoices(uiState.selectedLanguage) {
+                            onEvent(ChatUiEvent.LanguageSelected(it))
                         }
                     }
                 }
@@ -149,6 +139,17 @@ fun ChatScreen(
                             )
                         }
                     }
+                    if (!typing) items(suggestedQuestions) { prompt ->
+                        OutlinedButton(
+                            enabled = !uiState.isLoading,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            onClick = { onEvent(ChatUiEvent.SuggestionClicked(prompt)) }
+                        ) {
+                            Text(prompt, Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
+                        }
+                    }
                 }
 
                 items(uiState.messages, key = { it.id }) { msg ->
@@ -171,22 +172,6 @@ fun ChatScreen(
                     TextButton(onClick = { onEvent(ChatUiEvent.DismissError) }) { Text("Dismiss") }
                 }
             }
-            // Suggested prompt chips
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(suggestedQuestions) { prompt ->
-                    SuggestionChip(
-                        enabled = !uiState.isLoading,
-                        onClick = { onEvent(ChatUiEvent.SuggestionClicked(prompt)) },
-                        label = { Text(prompt, maxLines = 1) }
-                    )
-                }
-            }
-
             // Input Bar
             Surface(
                 tonalElevation = 4.dp,
@@ -198,27 +183,29 @@ fun ChatScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (typing) {
+                        IconButton(onClick = {
+                            focus.clearFocus(force = true)
+                            keyboard?.hide()
+                        }) {
+                            Icon(Icons.Default.KeyboardHide, contentDescription = "Hide keyboard")
+                        }
+                    }
                     OutlinedTextField(
                         value = uiState.inputPrompt,
                         onValueChange = { onEvent(ChatUiEvent.InputChanged(it)) },
-                        placeholder = { Text("Ask your farming query...") },
+                        placeholder = { Text("Ask a question…", maxLines = 1) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(24.dp),
-                        maxLines = 5,
+                        maxLines = if (typing) 2 else 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(
-                            onSend = {
-                                if (uiState.inputPrompt.isNotBlank() && !uiState.isLoading) {
-                                    onEvent(ChatUiEvent.SendMessage)
-                                }
-                            }
-                        )
+                        keyboardActions = KeyboardActions(onSend = { send() })
                     )
 
                     Spacer(modifier = Modifier.width(8.dp))
 
                     IconButton(
-                        onClick = { onEvent(ChatUiEvent.SendMessage) },
+                        onClick = ::send,
                         enabled = uiState.inputPrompt.isNotBlank() && !uiState.isLoading,
                         modifier = Modifier
                             .size(48.dp)
