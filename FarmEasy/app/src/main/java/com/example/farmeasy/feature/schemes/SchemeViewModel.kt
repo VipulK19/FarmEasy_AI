@@ -66,16 +66,6 @@ class SchemeViewModel(
     }
 
     private fun filterSchemes(query: String) {
-        if (query.isBlank()) {
-            _uiState.update { it.copy(schemes = allSchemes) }
-        } else {
-            val q = query.lowercase().trim()
-            val filtered = allSchemes.filter {
-                it.title.lowercase().contains(q) ||
-                        it.category.lowercase().contains(q) ||
-                        it.benefitSummary.lowercase().contains(q)
-            }
-            _uiState.update { it.copy(schemes = filtered) }
-        }
+        _uiState.update { state -> state.copy(schemes = allSchemes.filter { it.matches(query) }) }
     }
 }

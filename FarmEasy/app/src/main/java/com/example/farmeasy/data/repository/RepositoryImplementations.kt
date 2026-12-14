@@ -189,20 +189,14 @@ class RecommendationRepositoryImpl(
 }
 
 class SchemeRepositoryImpl : SchemeRepository {
-    private val schemesFlow = MutableStateFlow(SampleData.sampleSchemes)
-    private val loansFlow = MutableStateFlow(SampleData.sampleLoans)
+    private val schemesFlow = MutableStateFlow(FarmerCatalog.schemes)
+    private val loansFlow = MutableStateFlow(FarmerCatalog.loans)
 
     override fun getSchemes(): Flow<List<Scheme>> = schemesFlow
     override fun getLoans(): Flow<List<LoanInformation>> = loansFlow
 
     override suspend fun searchSchemes(query: String): List<Scheme> {
-        if (query.isBlank()) return schemesFlow.value
-        val q = query.lowercase().trim()
-        return schemesFlow.value.filter {
-            it.title.lowercase().contains(q) ||
-                    it.category.lowercase().contains(q) ||
-                    it.benefitSummary.lowercase().contains(q)
-        }
+        return schemesFlow.value.filter { it.matches(query) }
     }
 }
 

@@ -390,7 +390,7 @@ fun SchemeCard(
                 )
             }
             Text(
-                text = "Verified: ${scheme.lastVerifiedDate}",
+                text = "Reviewed ${scheme.lastVerifiedDate}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -415,10 +415,14 @@ fun SchemeCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
+            text = scheme.access,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
             text = scheme.benefitSummary,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }

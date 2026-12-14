@@ -11,6 +11,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.farmeasy.domain.model.LoanInformation
+import com.example.farmeasy.data.repository.FarmerCatalog
+import com.example.farmeasy.feature.schemes.SchemeUiEvent
+import com.example.farmeasy.feature.schemes.SchemesScreen
 import com.example.farmeasy.feature.schemes.LoansScreen
 import com.example.farmeasy.feature.schemes.SchemeUiState
 import com.example.farmeasy.ui.components.WrappingCardRow
@@ -19,6 +22,26 @@ import org.junit.Test
 
 class CardLayoutTest {
     @get:Rule val ui = createComposeRule()
+
+    @Test fun findDairyFinance() {
+        ui.setContent { LoansScreen(SchemeUiState(loans = FarmerCatalog.loans)) {} }
+        ui.onNode(hasSetTextAction()).performTextInput("mini dairy")
+        ui.onNodeWithText("Mini dairy unit loan").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Digital tractor loan").assertDoesNotExist()
+    }
+
+    @Test fun checkReliefStepsWithoutOpeningExternalSites() {
+        val relief = FarmerCatalog.schemes.first { it.id == "scheme_mh_relief" }
+        ui.setContent {
+            var state by remember { mutableStateOf(SchemeUiState(schemes = FarmerCatalog.schemes)) }
+            SchemesScreen(state, {
+                if (it is SchemeUiEvent.SchemeSelected) state = state.copy(selectedScheme = it.scheme)
+            }, {})
+        }
+        ui.onNodeWithText(relief.title).performClick()
+        ui.onNodeWithText(relief.applicationSteps).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Official source").assertIsDisplayed()
+    }
 
     @Test fun longLoanTermsHaveTheirOwnLineAtLargeFontSize() {
         val loan = LoanInformation("1", "State Bank of India (SBI)", "Kisan Credit Card (KCC) Crop Loan",
@@ -35,7 +58,7 @@ class CardLayoutTest {
         val bounds = rate.getUnclippedBoundsInRoot()
         check(bounds.right - bounds.left > 190.dp)
         check(ui.onNodeWithText(loan.schemeName).getUnclippedBoundsInRoot().bottom < bounds.top)
-        ui.onNodeWithText("Bank Portal").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("View bank details").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun longLabelsWrapAndShortPairsStayTogether() {

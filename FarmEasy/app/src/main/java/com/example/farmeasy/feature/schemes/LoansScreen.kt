@@ -12,6 +12,12 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.farmeasy.ui.components.FarmSearchBar
+import com.example.farmeasy.data.repository.FarmerCatalog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +34,8 @@ fun LoansScreen(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val loans = uiState.loans.filter { it.matches(query) }
 
     Scaffold(
         topBar = {
@@ -51,19 +59,23 @@ fun LoansScreen(
         ) {
             item {
                 Text(
-                    text = "Verified Agricultural Loans & Interest Subvention Options",
+                    text = "Farm credit options • Reviewed ${FarmerCatalog.reviewed}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Information is verified with respective public sector banks. Apply directly through authorized branches or official portals.",
+                    text = "Ask the bank for your annual rate, fees and repayment dates. Approval and final terms depend on the bank.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            items(uiState.loans, key = { it.id }) { loan ->
+            item {
+                FarmSearchBar(query, { query = it }, "Search KCC, dairy, tractor…")
+            }
+            if (loans.isEmpty()) item { Text("No matching loans. Try a crop, bank or loan type.") }
+            items(loans, key = { it.id }) { loan ->
                 LoanCard(
                     loan = loan,
                     onOpenUrl = { url ->
@@ -114,7 +126,7 @@ private fun LoanCard(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "Maximum Limit: ${loan.maximumAmount}",
+            text = "Loan amount • ${loan.maximumAmount}",
             style = MaterialTheme.typography.bodyMedium
         )
 
@@ -143,7 +155,7 @@ private fun LoanCard(
         ) {
             Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Bank Portal")
+            Text("View bank details")
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.example.farmeasy
 
+import com.example.farmeasy.data.repository.FarmerCatalog
 import com.example.farmeasy.core.ml.SoilRecommendationEngine
 import com.example.farmeasy.data.sample.SampleData
 import com.example.farmeasy.data.repository.indianMobileNumber
@@ -238,9 +239,18 @@ class FarmEasyDomainTests {
     }
 
     @Test
-    fun sampleData_containsExpectedSchemes() {
-        assertFalse(SampleData.sampleSchemes.isEmpty())
-        val pmKisan = SampleData.sampleSchemes.find { it.id == "scheme_pm_kisan" }
+    fun directory_containsExpectedSchemes() {
+        val schemes = FarmerCatalog.schemes
+        val loans = FarmerCatalog.loans
+        assertTrue(schemes.any { it.matches("cotton") })
+        assertTrue(schemes.any { it.matches("Maharashtra") })
+        assertTrue(schemes.all { it.access.isNotBlank() && it.officialUrl.startsWith("https://") })
+        assertTrue(loans.any { it.matches(" ACC ") })
+        assertTrue(loans.any { it.matches("dairy") })
+        assertTrue(loans.all { it.officialUrl.startsWith("https://") })
+        assertEquals(loans.size, loans.distinctBy { it.id }.size)
+        assertEquals(schemes.size, schemes.distinctBy { it.id }.size)
+        val pmKisan = FarmerCatalog.schemes.find { it.id == "scheme_pm_kisan" }
         assertNotNull(pmKisan)
         assertEquals("Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)", pmKisan?.title)
     }

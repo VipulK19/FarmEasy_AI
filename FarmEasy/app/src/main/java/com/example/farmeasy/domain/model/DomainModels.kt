@@ -163,9 +163,13 @@ data class Scheme(
     val requiredDocuments: List<String>,
     val applicationSteps: String,
     val officialUrl: String,
-    val lastVerifiedDate: String = "2026-03-01",
+    val lastVerifiedDate: String,
+    val access: String,
     val category: String = "Financial Support" // Subsidy, Insurance, Irrigation, Machinery
-)
+) {
+    fun matches(query: String) = listOf(title, category, benefitSummary, ministry, access, eligibility)
+        .any { it.contains(query.trim(), ignoreCase = true) }
+}
 
 /**
  * Agricultural loan / credit information
@@ -179,7 +183,10 @@ data class LoanInformation(
     val tenure: String,
     val eligibilityCriteria: String,
     val officialUrl: String
-)
+) {
+    fun matches(query: String) = listOf(bankName, schemeName, eligibilityCriteria)
+        .any { it.contains(query.trim(), ignoreCase = true) }
+}
 
 /**
  * Agricultural dealer / supplier locator

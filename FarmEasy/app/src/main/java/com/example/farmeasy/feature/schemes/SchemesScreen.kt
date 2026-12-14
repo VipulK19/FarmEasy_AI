@@ -55,7 +55,7 @@ fun SchemesScreen(
             FarmSearchBar(
                 query = uiState.searchQuery,
                 onQueryChange = { onEvent(SchemeUiEvent.SearchQueryChanged(it)) },
-                placeholder = "Search PM-KISAN, PMFBY, solar pump..."
+                placeholder = "Search cotton, solar pump, loan relief…"
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -74,7 +74,7 @@ fun SchemesScreen(
             if (uiState.schemes.isEmpty()) {
                 EmptyStateView(
                     title = "No Schemes Found",
-                    description = "No government subsidy matched '${uiState.searchQuery}'. Try another search query."
+                    description = "No scheme matched '${uiState.searchQuery}'. Try another search query."
                 )
             } else {
                 LazyColumn(
@@ -101,19 +101,14 @@ private fun SchemeDetailModal(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = scheme.title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
+                Text(scheme.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = scheme.ministry,
                     style = MaterialTheme.typography.labelSmall,
@@ -123,17 +118,17 @@ private fun SchemeDetailModal(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = "Benefits Overview:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = scheme.access, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(text = scheme.benefitSummary, style = MaterialTheme.typography.bodyMedium)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = "Eligibility Criteria:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = "Who can benefit", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(text = scheme.eligibility, style = MaterialTheme.typography.bodyMedium)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = "Required Documents:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                if (scheme.requiredDocuments.isNotEmpty()) Text(text = "Keep handy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 scheme.requiredDocuments.forEach { doc ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
@@ -144,12 +139,12 @@ private fun SchemeDetailModal(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = "How to Apply:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = "What to do next", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(text = scheme.applicationSteps, style = MaterialTheme.typography.bodyMedium)
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Last verified with official portal: ${scheme.lastVerifiedDate}",
+                    text = "Official information reviewed on ${scheme.lastVerifiedDate}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -162,7 +157,7 @@ private fun SchemeDetailModal(
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Visit Official Portal")
+                Text("Official source")
             }
         },
         dismissButton = {
