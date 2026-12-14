@@ -97,7 +97,7 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Preferences & Regional Languages",
+                text = "Preferences",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -105,16 +105,6 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             FarmEasyCard {
-                Text(text = "Advisory Language", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                com.example.farmeasy.ui.components.LanguageChoices(uiState.preferences.selectedLanguage) {
-                    onEvent(ProfileUiEvent.LanguageChanged(it))
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(modifier = Modifier.height(14.dp))
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -127,23 +117,6 @@ fun ProfileScreen(
                     Switch(
                         checked = uiState.preferences.isDarkMode,
                         onCheckedChange = { onEvent(ProfileUiEvent.DarkModeToggled(it)) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(text = "Spoken Audio Readout", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(text = "Read assistant responses using Text-to-Speech", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                    }
-                    Switch(
-                        checked = uiState.preferences.isVoiceEnabled,
-                        onCheckedChange = { onEvent(ProfileUiEvent.VoiceToggled(it)) }
                     )
                 }
             }

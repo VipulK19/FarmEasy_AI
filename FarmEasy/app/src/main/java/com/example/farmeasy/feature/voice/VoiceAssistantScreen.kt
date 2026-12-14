@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,6 +37,7 @@ fun VoiceAssistantScreen(
     onNavigate: (String) -> Unit,
     onNavigateBack: () -> Unit
 ) {
+    val t = remember(uiState.selectedLanguage) { com.example.farmeasy.ui.components.AdvisorText(uiState.selectedLanguage) }
     val currentEvent by rememberUpdatedState(onEvent)
     DisposableEffect(Unit) { onDispose { currentEvent(VoiceUiEvent.Leave) } }
     LaunchedEffect(uiState.destination) {
@@ -81,24 +84,32 @@ fun VoiceAssistantScreen(
                 .padding(Spacing.medium)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.Top
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Hands-Free Agricultural Advisor",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Ask a farming question in ${uiState.selectedLanguage}, or say “open weather”, “open my farms” or “open chat”.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+            Text(
+                t("Ask a farming question or say “open weather”.", "खेती का सवाल पूछें या “मौसम खोलो” बोलें।", "शेतीचा प्रश्न विचारा किंवा “हवामान उघडा” म्हणा."),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(12.dp))
+            FarmEasyCard {
+                Text(t("Language for speaking and replies", "बोलने और जवाब की भाषा", "बोलण्याची आणि उत्तराची भाषा"),
+                    style = MaterialTheme.typography.titleSmall)
+                com.example.farmeasy.ui.components.LanguageChoices(
+                    uiState.selectedLanguage, enabled = !uiState.isListening && !uiState.isProcessing
+                ) { onEvent(VoiceUiEvent.LanguageSelected(it)) }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                        value = uiState.autoSpeak, role = Role.Switch,
+                        onValueChange = { onEvent(VoiceUiEvent.ReadoutChanged(it)) }
+                    ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(t("Read replies aloud automatically", "जवाब अपने आप पढ़कर सुनाएँ", "उत्तर आपोआप वाचून दाखवा"),
+                        Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = uiState.autoSpeak, onCheckedChange = null)
+                }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
 
             // Animated Mic Button
             Box(
@@ -143,9 +154,9 @@ fun VoiceAssistantScreen(
 
             Text(
                 text = when {
-                    uiState.isListening -> "Listening… Tap to finish"
-                    uiState.isProcessing -> "Getting your answer…"
-                    else -> "Tap the microphone to speak"
+                    uiState.isListening -> t("Listening… Tap to finish", "सुन रहे हैं… रोकने के लिए दबाएँ", "ऐकत आहोत… थांबवण्यासाठी दाबा")
+                    uiState.isProcessing -> t("Getting your answer…", "जवाब तैयार हो रहा है…", "उत्तर तयार होत आहे…")
+                    else -> t("Tap the microphone to speak", "बोलने के लिए माइक दबाएँ", "बोलण्यासाठी माइक दाबा")
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -159,7 +170,7 @@ fun VoiceAssistantScreen(
             if (uiState.spokenText.isNotBlank()) {
                 FarmEasyCard {
                     Text(
-                        text = "You Asked:",
+                        text = t("Your question", "आपका सवाल", "तुमचा प्रश्न"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -174,7 +185,7 @@ fun VoiceAssistantScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Formulating agricultural advisory response...", style = MaterialTheme.typography.bodySmall)
+                            Text(t("Please wait…", "थोड़ा रुकें…", "थोडे थांबा…"), style = MaterialTheme.typography.bodySmall)
                         }
                     }
 
@@ -185,7 +196,7 @@ fun VoiceAssistantScreen(
                             enabled = !uiState.isListening,
                             modifier = Modifier.align(Alignment.End)
                         ) {
-                            Text(if (uiState.isSpeaking) "Stop reading" else "Read aloud")
+                            Text(if (uiState.isSpeaking) t("Stop reading", "रोकें", "थांबवा") else t("Read aloud", "सुनें", "ऐका"))
                         }
                         Text(uiState.assistantReply, style = MaterialTheme.typography.bodyMedium)
                     }

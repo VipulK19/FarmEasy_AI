@@ -175,7 +175,7 @@ fun NetworkStatusIndicator(isOnline: Boolean) {
 }
 
 @Composable
-fun LanguageChoices(selected: String, onSelect: (String) -> Unit) {
+fun LanguageChoices(selected: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
@@ -183,9 +183,18 @@ fun LanguageChoices(selected: String, onSelect: (String) -> Unit) {
         listOf("English", "Hindi", "Marathi").forEach { language ->
             FilterChip(
                 selected = selected == language,
+                enabled = enabled,
                 onClick = { onSelect(language) },
                 label = { Text(language, maxLines = 1, softWrap = false) }
             )
         }
+    }
+}
+
+internal class AdvisorText(private val language: String) {
+    operator fun invoke(en: String, hi: String, mr: String) = when (language) {
+        "Hindi" -> hi
+        "Marathi" -> mr
+        else -> en
     }
 }

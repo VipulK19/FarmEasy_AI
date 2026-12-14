@@ -17,12 +17,16 @@ data class VoiceUiState(
     val spokenText: String = "",
     val assistantReply: String = "",
     val selectedLanguage: String = "English",
+    val autoSpeak: Boolean = true,
+    val replyLanguage: String = "English",
     val isProcessing: Boolean = false,
     val isSpeaking: Boolean = false,
     val errorMessage: String? = null
 )
 
 sealed interface VoiceUiEvent {
+    data class LanguageSelected(val language: String) : VoiceUiEvent
+    data class ReadoutChanged(val enabled: Boolean) : VoiceUiEvent
     object Navigated : VoiceUiEvent
     object PermissionDenied : VoiceUiEvent
     object Leave : VoiceUiEvent
@@ -41,7 +45,6 @@ class VoiceViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VoiceUiState())
-    private var autoSpeak = true
     val uiState: StateFlow<VoiceUiState> = _uiState.asStateFlow()
 
     init {
@@ -53,14 +56,23 @@ class VoiceViewModel(
 
         viewModelScope.launch {
             preferencesRepository.getPreferences().collect { prefs ->
-                autoSpeak = prefs.isVoiceEnabled
-                _uiState.update { it.copy(selectedLanguage = prefs.selectedLanguage) }
+                _uiState.update { it.copy(selectedLanguage = prefs.selectedLanguage, autoSpeak = prefs.isVoiceEnabled) }
             }
         }
     }
 
     fun onEvent(event: VoiceUiEvent) {
         when (event) {
+            is VoiceUiEvent.LanguageSelected -> {
+                val state = _uiState.value
+                if (state.isListening || state.isProcessing || state.selectedLanguage == event.language) return
+                if (state.isSpeaking) onEvent(VoiceUiEvent.StopTts)
+                viewModelScope.launch { preferencesRepository.updateLanguage(event.language) }
+            }
+            is VoiceUiEvent.ReadoutChanged -> {
+                if (!event.enabled && _uiState.value.isSpeaking) onEvent(VoiceUiEvent.StopTts)
+                viewModelScope.launch { preferencesRepository.updateVoiceEnabled(event.enabled) }
+            }
             VoiceUiEvent.Navigated -> _uiState.update { it.copy(destination = null) }
             VoiceUiEvent.Leave -> {
                 audioSpeechManager.cancelListening()
@@ -98,16 +110,17 @@ class VoiceViewModel(
 
     private fun processSpokenQuery(text: String) {
         if (text.isBlank() || _uiState.value.isProcessing) return
+        val language = _uiState.value.selectedLanguage
         val route = voiceDestination(text)
         _uiState.update { it.copy(spokenText = text, assistantReply = "", destination = route,
             isProcessing = route == null, errorMessage = null) }
         if (route != null) return
         viewModelScope.launch {
-            val res = sendChatMessageUseCase.send(text, _uiState.value.selectedLanguage)
+            val res = sendChatMessageUseCase.send(text, language)
             if (res.isSuccess) {
                 val reply = res.getOrNull()?.text ?: ""
-                _uiState.update { it.copy(isProcessing = false, assistantReply = reply) }
-                if (autoSpeak) readReply()
+                _uiState.update { it.copy(isProcessing = false, assistantReply = reply, replyLanguage = language) }
+                if (_uiState.value.autoSpeak) readReply()
             } else {
                 _uiState.update {
                     it.copy(
@@ -123,7 +136,7 @@ class VoiceViewModel(
         val state = _uiState.value
         if (state.assistantReply.isBlank() || state.isListening) return
         _uiState.update { it.copy(isSpeaking = true, errorMessage = null) }
-        audioSpeechManager.speak(state.assistantReply, state.selectedLanguage) { reason ->
+        audioSpeechManager.speak(state.assistantReply, state.replyLanguage) { reason ->
             _uiState.update { it.copy(isSpeaking = false, errorMessage = reason) }
         }
     }

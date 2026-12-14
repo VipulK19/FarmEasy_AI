@@ -1,0 +1,56 @@
+package com.example.farmeasy
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.example.farmeasy.feature.chatbot.*
+import com.example.farmeasy.feature.voice.*
+import org.junit.Rule
+import org.junit.Test
+
+class AdvisorLanguageTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test fun suggestionMatchesCurrentLanguage() {
+        var sent = ""
+        ui.setContent {
+            var language by remember { mutableStateOf("English") }
+            ChatScreen(ChatUiState(selectedLanguage = language)) {
+                when (it) {
+                    is ChatUiEvent.LanguageSelected -> language = it.language
+                    is ChatUiEvent.SuggestionClicked -> sent = it.prompt
+                    else -> Unit
+                }
+            }
+        }
+        for ((language, question) in listOf(
+            "Hindi" to "मेरे टमाटर के पौधों की पत्तियाँ पीली क्यों पड़ रही हैं?",
+            "Marathi" to "माझ्या टोमॅटोची पाने पिवळी का पडत आहेत?",
+            "English" to "Why are my tomato leaves turning yellow?"
+        )) {
+            ui.onNodeWithText(language).performClick()
+            ui.onNodeWithText(question).performScrollTo().performClick()
+            ui.runOnIdle { check(sent == question) }
+        }
+    }
+
+    @Test fun voiceControlsAboveMicrophone() {
+        ui.setContent {
+            var state by remember { mutableStateOf(VoiceUiState()) }
+            VoiceAssistantScreen(state, {
+                when (it) {
+                    is VoiceUiEvent.LanguageSelected -> state = state.copy(selectedLanguage = it.language)
+                    is VoiceUiEvent.ReadoutChanged -> state = state.copy(autoSpeak = it.enabled)
+                    else -> Unit
+                }
+            }, {}, {})
+        }
+        ui.onNodeWithText("Marathi").performClick()
+        val toggle = ui.onNodeWithText("उत्तर आपोआप वाचून दाखवा")
+        toggle.assertIsOn().performClick().assertIsOff()
+        val mic = ui.onNodeWithContentDescription("Microphone").assertIsDisplayed()
+        check(toggle.getUnclippedBoundsInRoot().bottom <= mic.getUnclippedBoundsInRoot().top)
+        ui.onNodeWithText("Hindi").performClick()
+        ui.onNodeWithText("जवाब अपने आप पढ़कर सुनाएँ").assertIsOff()
+    }
+}

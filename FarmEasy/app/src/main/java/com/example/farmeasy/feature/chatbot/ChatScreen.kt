@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,9 +38,25 @@ import java.util.Locale
 @Composable
 fun ChatScreen(
     uiState: ChatUiState,
-    suggestedQuestions: List<String>,
     onEvent: (ChatUiEvent) -> Unit
 ) {
+    val t = remember(uiState.selectedLanguage) { com.example.farmeasy.ui.components.AdvisorText(uiState.selectedLanguage) }
+    val suggestedQuestions = remember(t) {
+        listOf(
+            t("Why are my tomato leaves turning yellow?",
+                "मेरे टमाटर के पौधों की पत्तियाँ पीली क्यों पड़ रही हैं?",
+                "माझ्या टोमॅटोची पाने पिवळी का पडत आहेत?"),
+            t("How much fertilizer should I use when wheat starts tillering?",
+                "गेहूँ में कल्ले निकलते समय कितनी खाद डालूँ?",
+                "गव्हाला फुटवे येताना किती खत द्यावे?"),
+            t("How can I protect cotton from pink bollworm organically?",
+                "कपास को गुलाबी सुंडी से जैविक तरीकों से कैसे बचाऊँ?",
+                "कपाशीवरील गुलाबी बोंडअळीचे जैविक नियंत्रण कसे करावे?"),
+            t("How do I apply for PM-KISAN?",
+                "पीएम किसान योजना के लिए आवेदन कैसे करूँ?",
+                "पीएम किसान योजनेसाठी अर्ज कसा करावा?")
+        )
+    }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val typing = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
@@ -91,7 +108,7 @@ fun ChatScreen(
             if (!typing) {
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        Text("Response language", style = MaterialTheme.typography.labelLarge)
+                        Text(t("Response language", "जवाब की भाषा", "उत्तराची भाषा"), style = MaterialTheme.typography.labelLarge)
                         com.example.farmeasy.ui.components.LanguageChoices(uiState.selectedLanguage) {
                             onEvent(ChatUiEvent.LanguageSelected(it))
                         }
@@ -133,7 +150,7 @@ fun ChatScreen(
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Ask anything about crops, fertilizers, pest control, or weather mitigation.",
+                                text = t("Ask about crops, fertilizer, pests or weather.", "फसल, खाद, कीट या मौसम के बारे में पूछें।", "पीक, खत, कीड किंवा हवामानाबद्दल विचारा."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -194,7 +211,7 @@ fun ChatScreen(
                     OutlinedTextField(
                         value = uiState.inputPrompt,
                         onValueChange = { onEvent(ChatUiEvent.InputChanged(it)) },
-                        placeholder = { Text("Ask a question…", maxLines = 1) },
+                        placeholder = { Text(t("Ask a question…", "अपना सवाल पूछें…", "तुमचा प्रश्न विचारा…"), maxLines = 1) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(24.dp),
                         maxLines = if (typing) 2 else 4,

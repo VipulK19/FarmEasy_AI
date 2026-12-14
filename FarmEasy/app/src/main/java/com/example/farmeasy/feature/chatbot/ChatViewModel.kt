@@ -41,13 +41,6 @@ class ChatViewModel(
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
-    val suggestedQuestions = listOf(
-        "Why are my tomato leaves turning yellow?",
-        "What is the best fertilizer dose for wheat at tillering?",
-        "How to protect cotton from pink bollworm organically?",
-        "What is the procedure to apply for PM-KISAN subsidy?"
-    )
-
     init {
         loadMessagesAndPreferences()
     }

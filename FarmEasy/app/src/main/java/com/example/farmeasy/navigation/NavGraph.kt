@@ -112,7 +112,6 @@ fun FarmEasyNavGraph(
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                         ChatScreen(
                             uiState = uiState,
-                            suggestedQuestions = viewModel.suggestedQuestions,
                             onEvent = viewModel::onEvent
                         )
                     }
