@@ -97,12 +97,14 @@ class CropDiseaseClassifierTest {
             instrumentation.context.assets.open("sample_produce/carrot.jpg").use { source ->
                 image.outputStream().use { source.copyTo(it) }
             }
-            val report = repository.analyzeCrop("", Uri.fromFile(image).toString()).getOrThrow()
+            val report = repository.analyzeCrop("carrot", Uri.fromFile(image).toString()).getOrThrow()
             assertTrue("Saving failed", report.saved)
             try {
-                val repeated = repository.analyzeCrop("", Uri.fromFile(image).toString()).getOrThrow()
+                val repeated = repository.analyzeCrop("carrot", Uri.fromFile(image).toString()).getOrThrow()
                 assertEquals("Repeated photo must reuse its saved report", report.id, repeated.id)
                 assertEquals("Carrot", report.cropName)
+                assertEquals("carrot", report.farmerCrop)
+                assertTrue(report.scene in setOf("field", "plant", "detail"))
                 assertTrue(report.topPrediction.confidence == null)
                 assertTrue(report.topPrediction.conditionName != report.cropName)
                 assertTrue(report.topPrediction.action.isNotBlank())

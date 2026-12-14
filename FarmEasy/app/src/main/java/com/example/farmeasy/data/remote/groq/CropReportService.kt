@@ -18,7 +18,7 @@ import kotlinx.serialization.json.*
 
 @Serializable
 private data class ScanInput(val image: String, val language: String, val local: String?, val route: String?,
-                             val region: String?, val weather: List<Double>?)
+                             val region: String?, val weather: List<Double>?, val knownCrop: String?)
 
 @Serializable
 private data class Advice(val title: String, val cause: String, val damage: String, val action: String,
@@ -26,6 +26,7 @@ private data class Advice(val title: String, val cause: String, val damage: Stri
 
 @Serializable
 private data class Assessment(val status: String, val crop: String = "", val part: String = "",
+                              val scene: String = "unknown", val reason: String = "", val leafAgreement: Boolean = false,
                               val condition: String = "", val observed: String = "", val advice: Advice? = null)
 
 @Serializable
@@ -47,7 +48,7 @@ class CropReportService(
         bearerAuth(token)
     }
 
-    suspend fun analyze(jpeg: ByteArray, local: DiseasePrediction?, language: String, route: String?): CropDiseaseAnalysis {
+    suspend fun analyze(jpeg: ByteArray, local: DiseasePrediction?, language: String, route: String?, knownCrop: String?): CropDiseaseAnalysis {
         val farmer = auth.getCurrentFarmer().value ?: error("auth")
         val region = farmer.region
         val weather = if (region?.latitude != null && region.longitude != null) {
@@ -58,8 +59,12 @@ class CropReportService(
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         } else null
-        val payload = ScanInput(Base64.encodeToString(jpeg, Base64.NO_WRAP), language, local?.conditionName, route,
-            region?.let { "${it.district}, ${it.state}" }, weather)
+        // A closed-set maize score cannot substantiate a disease on an untrained grass.
+        val outsideLeafSet = knownCrop in setOf("sugarcane", "millet", "sorghum", "rice", "wheat")
+        val usableLocal = local.takeUnless { outsideLeafSet }
+        val usableRoute = route.takeUnless { outsideLeafSet && it == "leaf:Corn_(maize)" }
+        val payload = ScanInput(Base64.encodeToString(jpeg, Base64.NO_WRAP), language, usableLocal?.conditionName, usableRoute,
+            region?.let { "${it.district}, ${it.state}" }, weather, knownCrop)
         return auth.authenticated { token, uid ->
             check(uid == farmer.id) { "auth" }
             val response = client.post("$base/functions/v1/crop-report") {
@@ -80,20 +85,21 @@ class CropReportService(
                 else -> error("provider")
             }
             val a = response.body<Assessment>()
-            val advice = a.advice ?: throw UnrecognizedCropImage()
-            if (a.status !in setOf("healthy", "disease", "pest", "nutrient") ||
+            val advice = a.advice ?: throw UnrecognizedCropImage(observation = a.observed, reasonCode = a.reason)
+            if (knownCrop != null && !knownCrop.equals(a.crop, true)) throw UnrecognizedCropImage(reasonCode = "crop_mismatch")
+            if (a.status !in setOf("healthy", "disease", "pest", "nutrient", "stress") ||
                 listOf(a.crop, a.part, a.condition, a.observed, advice.title).any(String::isBlank) ||
                 a.crop.equals(advice.title.trim(), true) || a.condition.equals(a.crop, true)) throw UnrecognizedCropImage()
             val report = CropDiseaseAnalysis(
                 cropName = a.crop.replaceFirstChar { it.titlecase() }, part = a.part, status = a.status,
-                condition = a.condition, language = language,
+                condition = a.condition, language = language, scene = a.scene, farmerCrop = knownCrop,
                 imageKind = when (a.part) {
                     "leaf" -> CropImageKind.LEAF
-                    "plant", "stem", "flower" -> CropImageKind.PLANT
+                    "plant", "stem", "sheath", "flower" -> CropImageKind.PLANT
                     else -> CropImageKind.PRODUCE
                 },
                 topPrediction = DiseasePrediction(
-                    conditionName = advice.title, confidence = local?.confidence, rootCause = advice.cause,
+                    conditionName = advice.title, confidence = usableLocal?.confidence?.takeIf { a.leafAgreement }, rootCause = advice.cause,
                     symptoms = a.observed, damage = advice.damage, action = advice.action,
                     biologicalTreatment = advice.organic, preventiveMeasures = advice.prevention, regional = advice.regional
                 )

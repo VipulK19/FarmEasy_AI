@@ -96,15 +96,16 @@ class DiseaseRepositoryImpl(
         return try {
             val (jpeg, local, route) = classifier.prepare(requireNotNull(imageUriString))
             val language = preferences.preferencesFlow.first().selectedLanguage
+            val knownCrop = cropName.trim().lowercase().takeUnless { it.isBlank() || it == "auto-detect" }
             val digest = java.security.MessageDigest.getInstance("SHA-256").digest(jpeg)
             scanLock.withLock {
                 // Reopening the last saved scan should not spend another request.
-                val previous = cloud.value.firstOrNull { it.id == lastReportId && it.language == language }
+                val previous = cloud.value.firstOrNull { it.id == lastReportId && it.language == language && it.farmerCrop == knownCrop }
                 if (previous != null && digest.contentEquals(lastDigest) &&
                     android.os.SystemClock.elapsedRealtime() - lastScanTime < 600_000L) {
                     return@withLock Result.success(previous)
                 }
-                val analysis = reports.analyze(jpeg, local, language, route)
+                val analysis = reports.analyze(jpeg, local, language, route, knownCrop)
                 if (analysis.saved) {
                     cloud.value = listOf(analysis) + cloud.value.take(49)
                     lastDigest = digest

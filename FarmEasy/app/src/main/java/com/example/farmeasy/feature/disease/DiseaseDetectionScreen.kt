@@ -38,6 +38,61 @@ fun DiseaseDetectionScreen(
         "Marathi" -> mr
         else -> en
     }
+    val crops = remember(uiState.language) {
+        linkedMapOf(
+            "corn" to t("Maize (corn)", "मक्का", "मका"),
+            "sugarcane" to t("Sugarcane", "गन्ना", "ऊस"),
+            "rice" to t("Rice", "धान", "भात"),
+            "wheat" to t("Wheat", "गेहूँ", "गहू"),
+            "millet" to t("Millet", "बाजरा", "बाजरी"),
+            "sorghum" to t("Sorghum", "ज्वार", "ज्वारी"),
+            "cotton" to t("Cotton", "कपास", "कापूस"),
+            "soybean" to t("Soybean", "सोयाबीन", "सोयाबीन"),
+            "groundnut" to t("Groundnut", "मूंगफली", "भुईमूग"),
+            "sunflower" to t("Sunflower", "सूरजमुखी", "सूर्यफूल"),
+            "tomato" to t("Tomato", "टमाटर", "टोमॅटो"),
+            "potato" to t("Potato", "आलू", "बटाटा"),
+            "apple" to t("Apple", "सेब", "सफरचंद"),
+            "banana" to t("Banana", "केला", "केळी"),
+            "beetroot" to t("Beetroot", "चुकंदर", "बीट"),
+            "bell pepper" to t("Bell pepper", "शिमला मिर्च", "ढोबळी मिरची"),
+            "blueberry" to t("Blueberry", "ब्लूबेरी", "ब्लूबेरी"),
+            "cabbage" to t("Cabbage", "पत्ता गोभी", "कोबी"),
+            "carrot" to t("Carrot", "गाजर", "गाजर"),
+            "cauliflower" to t("Cauliflower", "फूलगोभी", "फ्लॉवर"),
+            "cherry" to t("Cherry", "चेरी", "चेरी"),
+            "chilli pepper" to t("Chilli", "मिर्च", "मिरची"),
+            "cucumber" to t("Cucumber", "खीरा", "काकडी"),
+            "eggplant" to t("Brinjal", "बैंगन", "वांगी"),
+            "garlic" to t("Garlic", "लहसुन", "लसूण"),
+            "ginger" to t("Ginger", "अदरक", "आले"),
+            "grape" to t("Grape", "अंगूर", "द्राक्ष"),
+            "guava" to t("Guava", "अमरूद", "पेरू"),
+            "jalapeno" to t("Jalapeño", "जलापेनो", "जलापेनो"),
+            "kiwi" to t("Kiwi", "कीवी", "किवी"),
+            "lemon" to t("Lemon", "नींबू", "लिंबू"),
+            "lettuce" to t("Lettuce", "सलाद पत्ता", "लेट्यूस"),
+            "mango" to t("Mango", "आम", "आंबा"),
+            "okra" to t("Okra", "भिंडी", "भेंडी"),
+            "onion" to t("Onion", "प्याज", "कांदा"),
+            "orange" to t("Orange", "संतरा", "संत्रे"),
+            "papaya" to t("Papaya", "पपीता", "पपई"),
+            "paprika" to t("Paprika", "पैप्रिका", "पॅप्रिका"),
+            "peach" to t("Peach", "आड़ू", "पीच"),
+            "pear" to t("Pear", "नाशपाती", "नाशपाती"),
+            "peas" to t("Peas", "मटर", "वाटाणा"),
+            "pineapple" to t("Pineapple", "अनानास", "अननस"),
+            "pomegranate" to t("Pomegranate", "अनार", "डाळिंब"),
+            "radish" to t("Radish", "मूली", "मुळा"),
+            "raspberry" to t("Raspberry", "रास्पबेरी", "रास्पबेरी"),
+            "spinach" to t("Spinach", "पालक", "पालक"),
+            "squash" to t("Squash", "स्क्वैश", "स्क्वॅश"),
+            "strawberry" to t("Strawberry", "स्ट्रॉबेरी", "स्ट्रॉबेरी"),
+            "sweet potato" to t("Sweet potato", "शकरकंद", "रताळे"),
+            "turnip" to t("Turnip", "शलजम", "शलगम"),
+            "watermelon" to t("Watermelon", "तरबूज", "कलिंगड")
+        )
+    }
     var deleting by remember { mutableStateOf<String?>(null) }
     deleting?.let { id ->
         AlertDialog(onDismissRequest = { deleting = null },
@@ -86,7 +141,9 @@ fun DiseaseDetectionScreen(
                 .padding(Spacing.medium)
         ) {
             Text(
-                text = t("Photograph one plant part in daylight. Include the edges of any spots.", "दिन के उजाले में एक पत्ती या फल की तस्वीर लें। धब्बों के किनारे दिखाएँ।", "दिवसा एका पानाचा किंवा फळाचा स्पष्ट फोटो घ्या. डागांच्या कडा दिसू द्या."),
+                text = t("Show one crop in daylight. Use a field view for spreading damage or a close-up for spots on a leaf, stalk or fruit.",
+                    "दिन में एक फसल दिखाएँ। फैलते नुकसान के लिए खेत की और धब्बों के लिए पत्ती, तने या फल की पास से फोटो लें।",
+                    "दिवसा एक पीक दाखवा. पसरत असलेल्या नुकसानीसाठी शेताचा आणि डागांसाठी पान, खोड किंवा फळाचा जवळून फोटो घ्या."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -176,6 +233,32 @@ fun DiseaseDetectionScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
+            if (uiState.imageUriString != null) {
+                var expanded by remember(uiState.imageUriString) { mutableStateOf(false) }
+                val automatic = t("Identify automatically", "अपने आप पहचानें", "आपोआप ओळखा")
+                Text(t("Crop if known", "फसल पता हो तो चुनें", "पीक माहीत असल्यास निवडा"),
+                    style = MaterialTheme.typography.labelLarge)
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, enabled = !uiState.isAnalyzing, modifier = Modifier.fillMaxWidth()) {
+                        Text(uiState.knownCrop?.let { crops[it] } ?: automatic, Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+                        modifier = Modifier.heightIn(max = 320.dp)) {
+                        DropdownMenuItem(text = { Text(automatic) }, onClick = {
+                            expanded = false
+                            onEvent(DiseaseUiEvent.CropSelected(null))
+                        })
+                        crops.forEach { (id, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                expanded = false
+                                onEvent(DiseaseUiEvent.CropSelected(id))
+                            })
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             Text(t("Groq will check the photo with available district and weather information. FarmEasy saves the photo and report privately to your account.",
                 "Groq फोटो और उपलब्ध जिले व मौसम की जानकारी जाँचेगा। फोटो और रिपोर्ट आपके निजी खाते में सहेजे जाएँगे।",
                 "Groq फोटो आणि उपलब्ध जिल्हा व हवामानाची माहिती तपासेल. फोटो आणि अहवाल तुमच्या खाजगी खात्यात जतन होतील."),
@@ -218,7 +301,15 @@ fun DiseaseDetectionScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = when {
-                                uiState.analysisState is AnalysisState.LowConfidence -> t("Uncertain. Try a sharp close-up of a single affected part. If symptoms persist, ask a local agronomist.", "पहचान स्पष्ट नहीं है। एक प्रभावित हिस्से की साफ तस्वीर लें। लक्षण बने रहें तो कृषि विशेषज्ञ से पूछें।", "निदान अनिश्चित आहे. एका बाधित भागाचा स्पष्ट फोटो घ्या. लक्षणे कायम असल्यास कृषी तज्ज्ञांचा सल्ला घ्या.")
+                                uiState.analysisState is AnalysisState.LowConfidence -> {
+                                    val result = uiState.analysisState
+                                    val next = when (result.reasonCode) {
+                                        "crop_mismatch" -> t("This photo does not match the selected crop. Check your selection or show the entire plant.", "तस्वीर चुनी हुई फसल से मेल नहीं खाती। चयन जाँचें या पूरा पौधा दिखाएँ।", "फोटो निवडलेल्या पिकाशी जुळत नाही. निवड तपासा किंवा पूर्ण रोप दाखवा.")
+                                        "disagreement" -> t("The checks disagree. Select the crop if known and show a clear view of the affected area.", "जाँच में अंतर है। फसल चुनें और प्रभावित भाग साफ दिखाएँ।", "तपासण्या जुळत नाहीत. पीक निवडा आणि बाधित भाग स्पष्ट दाखवा.")
+                                        else -> t("Uncertain. Select the crop if known, or take a sharp close-up of the affected part.", "पहचान अनिश्चित है। फसल चुनें या प्रभावित भाग की पास से साफ तस्वीर लें।", "निदान अनिश्चित आहे. पीक निवडा किंवा बाधित भागाचा जवळून स्पष्ट फोटो घ्या.")
+                                    }
+                                    listOf(result.observation, next).filter(String::isNotBlank).joinToString("\n\n")
+                                }
                                 uiState.errorMessage == "profile" -> t("Complete your farmer profile to scan.", "जाँच के लिए अपनी प्रोफ़ाइल पूरी करें।", "तपासणीसाठी प्रोफाइल पूर्ण करा.")
                                 uiState.errorMessage == "auth" -> t("Sign in to check crop health.", "जाँच के लिए लॉग इन करें।", "तपासणीसाठी लॉग इन करा.")
                                 uiState.errorMessage == "photo" -> t("Could not load saved photo.", "फोटो नहीं खुला।", "फोटो उघडता आला नाही.")
@@ -240,6 +331,7 @@ fun DiseaseDetectionScreen(
                 val part = when (report.part) {
                     "leaf" -> t("Leaf", "पत्ती", "पान")
                     "fruit" -> t("Fruit", "फल", "फळ")
+                    "sheath" -> t("Leaf sheath", "पत्ती का आवरण", "पानाचे आवरण")
                     "stem" -> t("Stem", "तना", "खोड")
                     "root" -> t("Root", "जड़", "मूळ")
                     "tuber" -> t("Tuber", "कंद", "कंद")
@@ -252,12 +344,21 @@ fun DiseaseDetectionScreen(
                     "healthy" -> t("No visible damage", "नुकसान नहीं दिखा", "नुकसान दिसले नाही")
                     "pest" -> t("Possible pest damage", "संभावित कीट", "किडीची शक्यता")
                     "nutrient" -> t("Possible nutrient stress", "संभावित पोषण कमी", "पोषण कमतरतेची शक्यता")
+                    "stress" -> t("Signs of stress · Cause uncertain", "तनाव के संकेत · कारण स्पष्ट नहीं", "ताणाची लक्षणे · कारण अनिश्चित")
                     "disease" -> t("Possible disease", "संभावित रोग", "रोगाची शक्यता")
                     else -> t("Older local result", "पुराना परिणाम", "जुना निकाल")
                 }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${report.cropName} · $part", color = MaterialTheme.colorScheme.primary)
+                        val crop = crops[report.cropName.lowercase()] ?: report.cropName
+                        val scene = when (report.scene) {
+                            "field" -> t("Field", "खेत", "शेत")
+                            "plant" -> t("Whole plant", "पूरा पौधा", "पूर्ण रोप")
+                            "detail" -> t("Close-up", "पास से", "जवळून")
+                            else -> ""
+                        }
+                        Text(listOf(crop, scene, part).filter(String::isNotBlank).joinToString(" · "), color = MaterialTheme.colorScheme.primary)
+                        if (report.farmerCrop != null) Text(t("Crop selected by you", "आपकी चुनी हुई फसल", "तुम्ही निवडलेले पीक"), style = MaterialTheme.typography.bodySmall)
                         Text(status, style = MaterialTheme.typography.labelLarge)
                         Text(p.conditionName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         if (!report.saved && report.status != "local") Text(t("Report ready, but saving failed.", "रिपोर्ट सहेजी नहीं गई।", "अहवाल जतन झाला नाही."), color = StatusWarning)
@@ -265,7 +366,7 @@ fun DiseaseDetectionScreen(
                             Text(t("Leaf model score", "पत्ती मॉडल स्कोर", "पान मॉडेल गुण") + " · ${(it * 100).toInt()}%")
                         } ?: Text(t("Vision only · No measured confidence", "केवल दृश्य जाँच · स्कोर उपलब्ध नहीं", "फक्त दृश्य तपासणी · गुण उपलब्ध नाहीत"))
                         Text(t("Severity unknown. Confirm before treatment.", "गंभीरता अज्ञात। इलाज से पहले पुष्टि करें।", "तीव्रता अज्ञात. उपचारापूर्वी खात्री करा."), style = MaterialTheme.typography.bodySmall)
-                        val chemical = if (report.status in setOf("healthy", "nutrient")) {
+                        val chemical = if (report.status in setOf("healthy", "nutrient", "stress")) {
                             t("No pesticide indicated by this check.", "इस जाँच से कीटनाशक की जरूरत नहीं दिखती।", "या तपासणीनुसार कीटकनाशकाची गरज दिसत नाही.")
                         } else t("No verified product or dose available. Ask your local KVK to confirm the cause and check the registered crop and target on the label before use.",
                             "सत्यापित दवा या खुराक उपलब्ध नहीं। कृषि विज्ञान केंद्र से पुष्टि करें और लेबल पर फसल और रोग की मंजूरी जाँचें।",

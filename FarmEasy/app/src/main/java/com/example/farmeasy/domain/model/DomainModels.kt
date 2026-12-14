@@ -92,6 +92,8 @@ data class CropDiseaseAnalysis(
     val isDemoResult: Boolean = false,
     val imageKind: CropImageKind = CropImageKind.LEAF,
     val part: String = "leaf",
+    val scene: String = "unknown",
+    val farmerCrop: String? = null,
     val status: String = "local",
     val condition: String = "",
     val language: String = "English",
