@@ -196,10 +196,7 @@ fun WeatherCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            WrappingCardRow {
                 Column {
                     Text(
                         text = "${weather.temperatureCelsius.toInt()}°C",
@@ -265,11 +262,7 @@ fun RecommendationCard(
     modifier: Modifier = Modifier
 ) {
     FarmEasyCard(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer
@@ -338,11 +331,7 @@ fun DiseaseResultCard(
     onClick: () -> Unit = {}
 ) {
     FarmEasyCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Text(
                 text = analysis.cropName,
                 style = MaterialTheme.typography.labelLarge,
@@ -387,10 +376,7 @@ fun SchemeCard(
     onClick: () -> Unit
 ) {
     FarmEasyCard(onClick = onClick) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        WrappingCardRow {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer
@@ -435,4 +421,16 @@ fun SchemeCard(
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+/** Let each label or action take a full line when the pair won't fit. */
+@Composable
+internal fun WrappingCardRow(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
 }

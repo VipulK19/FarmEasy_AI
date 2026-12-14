@@ -189,10 +189,7 @@ private fun NpkBarItem(
     color: Color
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        WrappingCardRow {
             Text(text = label, style = MaterialTheme.typography.labelMedium)
             Text(text = value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }

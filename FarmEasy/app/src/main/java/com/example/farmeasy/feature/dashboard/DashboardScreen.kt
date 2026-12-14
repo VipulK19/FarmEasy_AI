@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.dashboard
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -194,11 +195,7 @@ fun DashboardScreen(
 
             // Recommended Agri-Actions
             if (uiState.recommendations.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                WrappingCardRow {
                     Text(
                         text = "Prioritized Field Advisory",
                         style = MaterialTheme.typography.titleMedium,

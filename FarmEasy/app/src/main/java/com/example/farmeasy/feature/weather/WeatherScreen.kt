@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.weather
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -105,10 +106,7 @@ fun WeatherScreen(
 
             // Cached timestamp info
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                WrappingCardRow {
                     Text(
                         text = if (uiState.weather.isCached) "Cached forecast" else "Open-Meteo forecast",
                         style = MaterialTheme.typography.labelSmall,
