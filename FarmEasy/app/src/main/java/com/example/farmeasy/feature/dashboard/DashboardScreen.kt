@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.dashboard
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +54,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = "Namaste, ${uiState.farmer?.name?.split(" ")?.firstOrNull() ?: "Kisan"}!",
                         style = MaterialTheme.typography.headlineMedium,
@@ -74,12 +75,18 @@ fun DashboardScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Weather Card
             if (uiState.weather.lastUpdated > 0L) WeatherCard(
                 weather = uiState.weather,
                 onRefresh = { onEvent(DashboardUiEvent.RefreshData) },
                 onClick = { onNavigate(Screen.Weather.route) }
-            )
+            ) else OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onNavigate(Screen.Weather.route) }
+            ) {
+                Icon(Icons.Default.WbSunny, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Check my village weather")
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -153,7 +160,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Terrain,
                             contentDescription = null,
@@ -188,11 +195,7 @@ fun DashboardScreen(
 
             // Recommended Agri-Actions
             if (uiState.recommendations.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                WrappingCardRow {
                     Text(
                         text = "Prioritized Field Advisory",
                         style = MaterialTheme.typography.titleMedium,
@@ -242,7 +245,7 @@ private fun QuickActionCard(
 ) {
     Card(
         modifier = modifier
-            .height(100.dp)
+            .heightIn(min = 100.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
         colors = CardDefaults.cardColors(containerColor = backgroundColor)

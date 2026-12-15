@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.notifications
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -83,11 +84,7 @@ private fun NotificationCard(
     val formattedTime = timeFormat.format(Date(notification.timestamp))
 
     FarmEasyCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = if (!notification.isRead) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant

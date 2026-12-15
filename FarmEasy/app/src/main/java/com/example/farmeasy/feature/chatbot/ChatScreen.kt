@@ -4,7 +4,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,14 +38,39 @@ import java.util.Locale
 @Composable
 fun ChatScreen(
     uiState: ChatUiState,
-    suggestedQuestions: List<String>,
     onEvent: (ChatUiEvent) -> Unit
 ) {
+    val t = remember(uiState.selectedLanguage) { com.example.farmeasy.ui.components.AdvisorText(uiState.selectedLanguage) }
+    val suggestedQuestions = remember(t) {
+        listOf(
+            t("Why are my tomato leaves turning yellow?",
+                "मेरे टमाटर के पौधों की पत्तियाँ पीली क्यों पड़ रही हैं?",
+                "माझ्या टोमॅटोची पाने पिवळी का पडत आहेत?"),
+            t("How much fertilizer should I use when wheat starts tillering?",
+                "गेहूँ में कल्ले निकलते समय कितनी खाद डालूँ?",
+                "गव्हाला फुटवे येताना किती खत द्यावे?"),
+            t("How can I protect cotton from pink bollworm organically?",
+                "कपास को गुलाबी सुंडी से जैविक तरीकों से कैसे बचाऊँ?",
+                "कपाशीवरील गुलाबी बोंडअळीचे जैविक नियंत्रण कसे करावे?"),
+            t("How do I apply for PM-KISAN?",
+                "पीएम किसान योजना के लिए आवेदन कैसे करूँ?",
+                "पीएम किसान योजनेसाठी अर्ज कसा करावा?")
+        )
+    }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val typing = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    fun send() {
+        if (uiState.inputPrompt.isBlank() || uiState.isLoading) return
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+        onEvent(ChatUiEvent.SendMessage)
+    }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(uiState.messages.size, uiState.isLoading) {
+    LaunchedEffect(uiState.messages.size, uiState.isLoading, typing) {
         if (uiState.messages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.messages.size - 1)
+            listState.animateScrollToItem(if (uiState.isLoading) uiState.messages.size else uiState.messages.lastIndex)
         }
     }
 
@@ -61,7 +86,7 @@ fun ChatScreen(
 
     Scaffold(
         topBar = {
-            FarmEasyTopBar(
+            if (!typing) FarmEasyTopBar(
                 title = "AI Kisan Advisor",
                 actions = {
                     if (uiState.isSpeaking) {
@@ -78,33 +103,19 @@ fun ChatScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .imePadding()
+                .consumeWindowInsets(padding)
         ) {
-            // Language selector row
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Response Language:",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("English", "Hindi", "Marathi").forEach { lang ->
-                            FilterChip(
-                                selected = uiState.selectedLanguage == lang,
-                                onClick = { onEvent(ChatUiEvent.LanguageSelected(lang)) },
-                                label = { Text(lang, fontSize = 12.sp) }
-                            )
+            if (!typing) {
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Text(t("Response language", "जवाब की भाषा", "उत्तराची भाषा"), style = MaterialTheme.typography.labelLarge)
+                        com.example.farmeasy.ui.components.LanguageChoices(uiState.selectedLanguage) {
+                            onEvent(ChatUiEvent.LanguageSelected(it))
                         }
+                        Text(t("NVIDIA or Groq receives your question and recent chat context. Omit personal details.",
+                            "सवाल और पिछला संवाद NVIDIA या Groq को भेजे जाते हैं। निजी जानकारी न लिखें।",
+                            "प्रश्न व मागील संवाद NVIDIA किंवा Groq कडे पाठवला जातो. वैयक्तिक माहिती लिहू नका."),
+                            style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -143,10 +154,21 @@ fun ChatScreen(
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Ask anything about crops, fertilizers, pest control, or weather mitigation.",
+                                text = t("Ask about crops, fertilizer, pests or weather.", "फसल, खाद, कीट या मौसम के बारे में पूछें।", "पीक, खत, कीड किंवा हवामानाबद्दल विचारा."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                    if (!typing) items(suggestedQuestions) { prompt ->
+                        OutlinedButton(
+                            enabled = !uiState.isLoading,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            onClick = { onEvent(ChatUiEvent.SuggestionClicked(prompt)) }
+                        ) {
+                            Text(prompt, Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
                         }
                     }
                 }
@@ -171,22 +193,6 @@ fun ChatScreen(
                     TextButton(onClick = { onEvent(ChatUiEvent.DismissError) }) { Text("Dismiss") }
                 }
             }
-            // Suggested prompt chips
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(suggestedQuestions) { prompt ->
-                    SuggestionChip(
-                        enabled = !uiState.isLoading,
-                        onClick = { onEvent(ChatUiEvent.SuggestionClicked(prompt)) },
-                        label = { Text(prompt, maxLines = 1) }
-                    )
-                }
-            }
-
             // Input Bar
             Surface(
                 tonalElevation = 4.dp,
@@ -198,27 +204,29 @@ fun ChatScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (typing) {
+                        IconButton(onClick = {
+                            focus.clearFocus(force = true)
+                            keyboard?.hide()
+                        }) {
+                            Icon(Icons.Default.KeyboardHide, contentDescription = "Hide keyboard")
+                        }
+                    }
                     OutlinedTextField(
                         value = uiState.inputPrompt,
                         onValueChange = { onEvent(ChatUiEvent.InputChanged(it)) },
-                        placeholder = { Text("Ask your farming query...") },
+                        placeholder = { Text(t("Ask a question…", "अपना सवाल पूछें…", "तुमचा प्रश्न विचारा…"), maxLines = 1) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(24.dp),
-                        maxLines = 5,
+                        maxLines = if (typing) 2 else 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(
-                            onSend = {
-                                if (uiState.inputPrompt.isNotBlank() && !uiState.isLoading) {
-                                    onEvent(ChatUiEvent.SendMessage)
-                                }
-                            }
-                        )
+                        keyboardActions = KeyboardActions(onSend = { send() })
                     )
 
                     Spacer(modifier = Modifier.width(8.dp))
 
                     IconButton(
-                        onClick = { onEvent(ChatUiEvent.SendMessage) },
+                        onClick = ::send,
                         enabled = uiState.inputPrompt.isNotBlank() && !uiState.isLoading,
                         modifier = Modifier
                             .size(48.dp)

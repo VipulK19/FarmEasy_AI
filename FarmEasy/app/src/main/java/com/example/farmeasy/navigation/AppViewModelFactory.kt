@@ -50,7 +50,7 @@ class AppViewModelFactory(
                 ) as T
 
             modelClass.isAssignableFrom(FarmViewModel::class.java) ->
-                FarmViewModel(appContainer.manageFarmUseCase) as T
+                FarmViewModel(appContainer.manageFarmUseCase, appContainer.authRepository) as T
 
             modelClass.isAssignableFrom(DiseaseViewModel::class.java) ->
                 DiseaseViewModel(appContainer.analyzeDiseaseUseCase, appContainer.preferencesRepository) as T

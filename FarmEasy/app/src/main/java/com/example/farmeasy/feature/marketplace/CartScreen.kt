@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -96,11 +97,7 @@ fun CartScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        WrappingCardRow {
                             Text(text = "Cart subtotal", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = "₹${"%.2f".format(uiState.cartTotal)}",

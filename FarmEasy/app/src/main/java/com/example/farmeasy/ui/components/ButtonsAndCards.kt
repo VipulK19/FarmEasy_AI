@@ -36,7 +36,7 @@ fun PrimaryButton(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .heightIn(min = 52.dp),
         enabled = enabled && !isLoading,
         shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
         colors = ButtonDefaults.buttonColors(
@@ -81,7 +81,7 @@ fun SecondaryButton(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .heightIn(min = 50.dp),
         enabled = enabled,
         shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
@@ -170,7 +170,7 @@ fun WeatherCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.WbSunny,
                         contentDescription = "Weather Icon",
@@ -185,7 +185,7 @@ fun WeatherCard(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
-                IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "Refresh Weather",
@@ -196,11 +196,7 @@ fun WeatherCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
+            WrappingCardRow {
                 Column {
                     Text(
                         text = "${weather.temperatureCelsius.toInt()}°C",
@@ -266,11 +262,7 @@ fun RecommendationCard(
     modifier: Modifier = Modifier
 ) {
     FarmEasyCard(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer
@@ -284,7 +276,7 @@ fun RecommendationCard(
                 )
             }
             Text(
-                text = "Confidence: ${(recommendation.confidenceScore * 100).toInt()}%",
+                text = recommendation.confidenceScore?.let { "Confidence: ${(it * 100).toInt()}%" } ?: "AI guidance",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -339,11 +331,7 @@ fun DiseaseResultCard(
     onClick: () -> Unit = {}
 ) {
     FarmEasyCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Text(
                 text = analysis.cropName,
                 style = MaterialTheme.typography.labelLarge,
@@ -388,11 +376,7 @@ fun SchemeCard(
     onClick: () -> Unit
 ) {
     FarmEasyCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer
@@ -406,7 +390,7 @@ fun SchemeCard(
                 )
             }
             Text(
-                text = "Verified: ${scheme.lastVerifiedDate}",
+                text = "Reviewed ${scheme.lastVerifiedDate}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -431,10 +415,26 @@ fun SchemeCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
+            text = scheme.access,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
             text = scheme.benefitSummary,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+            style = MaterialTheme.typography.bodyMedium
         )
     }
+}
+
+/** Let each label or action take a full line when the pair won't fit. */
+@Composable
+internal fun WrappingCardRow(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
 }

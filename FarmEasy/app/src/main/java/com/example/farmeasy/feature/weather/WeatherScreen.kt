@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.weather
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -9,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -29,13 +30,19 @@ fun WeatherScreen(
     onEvent: (WeatherUiEvent) -> Unit,
     onNavigateBack: () -> Unit
 ) {
+    fun t(en: String, hi: String, mr: String) = when (uiState.language) {
+        "Hindi" -> hi
+        "Marathi" -> mr
+        else -> en
+    }
+    var changing by remember { mutableStateOf(false) }
     val timeFormat = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
     val formattedTime = timeFormat.format(Date(uiState.weather.lastUpdated))
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Weather & Spray Window", fontWeight = FontWeight.Bold) },
+                title = { Text(t("Local weather", "स्थानीय मौसम", "स्थानिक हवामान"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -58,10 +65,35 @@ fun WeatherScreen(
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
             item {
-                if (uiState.selectedLocationName.isNotBlank()) Text(uiState.selectedLocationName)
-                if (uiState.latitude == null) Text("Weather requires coordinates for your home region.")
-                else if (uiState.weather.lastUpdated == 0L && !uiState.isLoading) Text("Weather is unavailable for this location.")
-                if (uiState.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (uiState.isLoading) {
+                        Text(t("Getting your forecast…", "मौसम देख रहे हैं…", "हवामान शोधत आहोत…"))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    if (uiState.errorMessage != null) {
+                        Text(if (uiState.errorMessage == "choose")
+                            t("Choose your village or a nearby town.", "गाँव या पास का शहर चुनें।", "गाव किंवा जवळचे शहर निवडा.")
+                        else t("Could not update the forecast. Check your connection.", "मौसम नहीं मिला। इंटरनेट जाँचें।", "हवामान मिळाले नाही. इंटरनेट तपासा."))
+                    }
+                    if (uiState.weather.lastUpdated > 0L) {
+                        OutlinedButton(onClick = { changing = !changing }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (changing) t("Close", "बंद करें", "बंद करा") else t("Change village or city", "गाँव या शहर बदलें", "गाव किंवा शहर बदला"))
+                        }
+                    }
+                    if (changing || (!uiState.isLoading && uiState.weather.lastUpdated == 0L)) {
+                        com.example.farmeasy.ui.components.PlacePicker(
+                            initial = uiState.home?.locality.orEmpty(), allowNearby = true, language = uiState.language
+                        ) {
+                            changing = false
+                            onEvent(WeatherUiEvent.LocationSelected(it))
+                        }
+                        uiState.home?.let { home ->
+                            TextButton(onClick = { changing = false; onEvent(WeatherUiEvent.Home) }) {
+                                Text(t("Use profile village", "प्रोफ़ाइल का गाँव", "प्रोफाइलमधील गाव") + " · " + home.locality)
+                            }
+                        }
+                    }
+                }
             }
             if (uiState.weather.lastUpdated > 0L) {
             // Main Weather Card
@@ -74,10 +106,7 @@ fun WeatherScreen(
 
             // Cached timestamp info
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                WrappingCardRow {
                     Text(
                         text = if (uiState.weather.isCached) "Cached forecast" else "Open-Meteo forecast",
                         style = MaterialTheme.typography.labelSmall,
@@ -163,6 +192,7 @@ fun WeatherScreen(
                             )
                             Text(
                                 text = item.weatherCondition,
+                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

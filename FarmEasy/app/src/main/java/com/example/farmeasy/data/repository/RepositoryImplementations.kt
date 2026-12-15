@@ -96,15 +96,16 @@ class DiseaseRepositoryImpl(
         return try {
             val (jpeg, local, route) = classifier.prepare(requireNotNull(imageUriString))
             val language = preferences.preferencesFlow.first().selectedLanguage
+            val knownCrop = cropName.trim().lowercase().takeUnless { it.isBlank() || it == "auto-detect" }
             val digest = java.security.MessageDigest.getInstance("SHA-256").digest(jpeg)
             scanLock.withLock {
                 // Reopening the last saved scan should not spend another request.
-                val previous = cloud.value.firstOrNull { it.id == lastReportId && it.language == language }
+                val previous = cloud.value.firstOrNull { it.id == lastReportId && it.language == language && it.farmerCrop == knownCrop }
                 if (previous != null && digest.contentEquals(lastDigest) &&
                     android.os.SystemClock.elapsedRealtime() - lastScanTime < 600_000L) {
                     return@withLock Result.success(previous)
                 }
-                val analysis = reports.analyze(jpeg, local, language, route)
+                val analysis = reports.analyze(jpeg, local, language, route, knownCrop)
                 if (analysis.saved) {
                     cloud.value = listOf(analysis) + cloud.value.take(49)
                     lastDigest = digest
@@ -158,23 +159,26 @@ class RecommendationRepositoryImpl(
         if (groqService != null && preferencesDataStore != null) {
             try {
                 val prefs = preferencesDataStore.preferencesFlow.first()
-                val prompt = "Provide 3 short prioritized seasonal agricultural field advisory recommendations for Indian farmers in format Category|Title|Action|Rationale|Safety. Example: Disease|Leaf Spot|Spray Hexaconazole|Moist weather|Wear gloves"
+                val prompt = "Give three short seasonal suggestions for Indian farmers. Use one line each with exactly five fields " +
+                    "Category|Title|Action|Rationale|Safety. No heading, table, numbering, products or chemical doses."
                 val response = groqService.getAgriculturalAdvice(
-                    prompt = prompt,
+                    prompt = prompt, feature = "recommendations",
                     language = prefs.selectedLanguage
                 )
                 if (response.text.isNotBlank() && !response.isDemoResponse) {
-                    val lines = response.text.lines().filter { it.contains("|") }
+                    val lines = response.text.lines().filter { line ->
+                        val fields = line.split("|")
+                        fields.size == 5 && fields.none { it.isBlank() } && !line.startsWith("Category|", true)
+                    }
                     val newRecs = lines.mapIndexed { idx, line ->
                         val parts = line.split("|").map { it.trim() }
                         AgriculturalRecommendation(
                             id = "ai_rec_${idx}_${System.currentTimeMillis()}",
-                            category = parts.getOrNull(0) ?: "General",
-                            title = parts.getOrNull(1) ?: "Seasonal Field Advisory",
-                            actionSuggested = parts.getOrNull(2) ?: response.text.take(80),
-                            rationale = parts.getOrNull(3) ?: "Generated via Groq AI advisory engine",
-                            safetyPrecautions = parts.getOrNull(4) ?: "Observe certified label safety guidelines",
-                            confidenceScore = 0.94f
+                            category = parts[0],
+                            title = parts[1],
+                            actionSuggested = parts[2],
+                            rationale = parts[3],
+                            safetyPrecautions = parts[4]
                         )
                     }
                     if (newRecs.isNotEmpty()) {
@@ -188,20 +192,14 @@ class RecommendationRepositoryImpl(
 }
 
 class SchemeRepositoryImpl : SchemeRepository {
-    private val schemesFlow = MutableStateFlow(SampleData.sampleSchemes)
-    private val loansFlow = MutableStateFlow(SampleData.sampleLoans)
+    private val schemesFlow = MutableStateFlow(FarmerCatalog.schemes)
+    private val loansFlow = MutableStateFlow(FarmerCatalog.loans)
 
     override fun getSchemes(): Flow<List<Scheme>> = schemesFlow
     override fun getLoans(): Flow<List<LoanInformation>> = loansFlow
 
     override suspend fun searchSchemes(query: String): List<Scheme> {
-        if (query.isBlank()) return schemesFlow.value
-        val q = query.lowercase().trim()
-        return schemesFlow.value.filter {
-            it.title.lowercase().contains(q) ||
-                    it.category.lowercase().contains(q) ||
-                    it.benefitSummary.lowercase().contains(q)
-        }
+        return schemesFlow.value.filter { it.matches(query) }
     }
 }
 
@@ -291,21 +289,45 @@ class MarketplaceRepositoryImpl(
 }
 
 class WeatherRepositoryImpl(
-    private val openMeteoService: OpenMeteoService
+    private val service: OpenMeteoService,
+    private val finder: com.example.farmeasy.data.remote.weather.PlaceFinder,
+    private val preferences: android.content.SharedPreferences
 ) : WeatherRepository {
-    private val weatherFlow = MutableStateFlow(WeatherReport(locationName = "", lastUpdated = 0))
+    private val empty = WeatherReport(locationName = "", lastUpdated = 0)
+    private val weatherFlow = MutableStateFlow(empty)
     private val weatherLock = kotlinx.coroutines.sync.Mutex()
-    private val cache = mutableMapOf<Pair<Double, Double>, WeatherReport>()
+    private val cache = mutableMapOf<WeatherPlace, WeatherReport>()
+    private val json = kotlinx.serialization.json.Json
+    private var lastRegion: RegionContext? = null
+    private var resolved: WeatherPlace? = null
 
     override fun getWeather(): Flow<WeatherReport> = weatherFlow
 
-    override suspend fun refreshWeather(latitude: Double, longitude: Double): Result<WeatherReport> {
+    override suspend fun refreshWeather(region: RegionContext?, selected: WeatherPlace?, reset: Boolean): Result<WeatherReport> {
         return weatherLock.withLock {
-            val location = latitude to longitude
-            weatherFlow.value = cache[location]?.copy(isCached = true)
-                ?: WeatherReport(locationName = "", lastUpdated = 0)
             try {
-                val fresh = openMeteoService.fetchWeather(latitude, longitude)
+                if (reset || lastRegion != region) {
+                    resolved = null
+                    lastRegion = region
+                    weatherFlow.value = empty
+                }
+                val key = listOf(region?.locality, region?.district, region?.state, region?.pinCode).joinToString("|")
+                if (reset) preferences.edit().remove("place").apply()
+                if (selected != null) {
+                    require(selected.valid)
+                    preferences.edit().putString("region", key)
+                        .putString("place", json.encodeToString(WeatherPlace.serializer(), selected)).apply()
+                    resolved = selected
+                }
+                if (resolved == null && preferences.getString("region", null) == key) {
+                    resolved = preferences.getString("place", null)?.let {
+                        runCatching { json.decodeFromString(WeatherPlace.serializer(), it) }.getOrNull()?.takeIf { p -> p.valid }
+                    }
+                }
+                val location = resolved ?: region?.let { finder.home(it) } ?: error("choose")
+                resolved = location
+                weatherFlow.value = cache[location]?.copy(isCached = true) ?: empty.copy(locationName = location.label)
+                val fresh = service.fetchWeather(location.lat, location.lng).copy(locationName = location.label)
                 cache[location] = fresh
                 weatherFlow.value = fresh
                 Result.success(fresh)
@@ -326,7 +348,9 @@ class ChatRepositoryImpl(
 
     override fun getMessages(): Flow<List<ChatMessage>> = chatDao.messagesFlow
 
-    override suspend fun sendMessage(prompt: String, language: String): Result<ChatMessage> {
+    override suspend fun transcribe(pcm: ByteArray) = groqService.transcribe(pcm).let { it.text to it.language }
+
+    override suspend fun sendMessage(prompt: String, language: String, voice: Boolean, context: String): Result<ChatMessage> {
         val userMsg = ChatMessage(
             sender = MessageSender.USER,
             text = prompt,
@@ -335,12 +359,13 @@ class ChatRepositoryImpl(
         )
         return try {
             chatDao.insert(userMsg)
-            val instructions = "Answer in simple $language for a farmer listening on a phone. " +
+            val previous = if (context.isBlank()) "" else "Previous exchange for context only: ${context.take(1100)}\n"
+            val instructions = previous + "Answer in simple $language for a farmer listening on a phone. " +
                 "Use plain text, no Markdown or tables. Start with the main answer. " +
                 "Keep it under 100 words unless more detail is requested.\nQuestion: "
             val response = groqService.getAgriculturalAdvice(
                 if (instructions.length + prompt.length <= 3000) instructions + prompt else prompt,
-                language
+                language, if (voice) "voice" else "chat"
             )
             chatDao.insert(response)
             Result.success(response)
@@ -353,6 +378,7 @@ class ChatRepositoryImpl(
     }
 
     override suspend fun clearChat(): Result<Unit> {
+        groqService.clearCache()
         chatDao.clear()
         return Result.success(Unit)
     }

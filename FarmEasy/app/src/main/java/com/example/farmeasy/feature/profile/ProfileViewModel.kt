@@ -27,9 +27,7 @@ data class ProfileUiState(
 )
 
 sealed interface ProfileUiEvent {
-    data class LanguageChanged(val language: String) : ProfileUiEvent
     data class DarkModeToggled(val enabled: Boolean) : ProfileUiEvent
-    data class VoiceToggled(val enabled: Boolean) : ProfileUiEvent
     data class DemoModeToggled(val enabled: Boolean) : ProfileUiEvent
     object ShowBackendDialog : ProfileUiEvent
     object DismissBackendDialog : ProfileUiEvent
@@ -79,9 +77,7 @@ class ProfileViewModel(
 
     fun onEvent(event: ProfileUiEvent) {
         when (event) {
-            is ProfileUiEvent.LanguageChanged -> viewModelScope.launch { preferencesRepository.updateLanguage(event.language) }
             is ProfileUiEvent.DarkModeToggled -> viewModelScope.launch { preferencesRepository.updateDarkMode(event.enabled) }
-            is ProfileUiEvent.VoiceToggled -> viewModelScope.launch { preferencesRepository.updateVoiceEnabled(event.enabled) }
             is ProfileUiEvent.DemoModeToggled -> viewModelScope.launch { preferencesRepository.updateDemoMode(event.enabled) }
             is ProfileUiEvent.ShowBackendDialog -> _uiState.update { it.copy(showBackendConfigDialog = true) }
             is ProfileUiEvent.DismissBackendDialog -> _uiState.update { it.copy(showBackendConfigDialog = false) }

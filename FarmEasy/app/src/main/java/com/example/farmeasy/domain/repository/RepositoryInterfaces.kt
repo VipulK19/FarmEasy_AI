@@ -67,12 +67,13 @@ interface MarketplaceRepository {
 
 interface WeatherRepository {
     fun getWeather(): Flow<WeatherReport>
-    suspend fun refreshWeather(latitude: Double, longitude: Double): Result<WeatherReport>
+    suspend fun refreshWeather(region: RegionContext?, selected: WeatherPlace? = null, reset: Boolean = false): Result<WeatherReport>
 }
 
 interface ChatRepository {
     fun getMessages(): Flow<List<ChatMessage>>
-    suspend fun sendMessage(prompt: String, language: String): Result<ChatMessage>
+    suspend fun transcribe(pcm: ByteArray): Pair<String, String>
+    suspend fun sendMessage(prompt: String, language: String, voice: Boolean = false, context: String = ""): Result<ChatMessage>
     suspend fun clearChat(): Result<Unit>
 }
 

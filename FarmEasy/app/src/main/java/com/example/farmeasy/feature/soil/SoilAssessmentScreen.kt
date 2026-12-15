@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.soil
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -181,10 +182,7 @@ fun SoilAssessmentScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 uiState.history.forEach { item ->
                     FarmEasyCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        WrappingCardRow {
                             Text(
                                 text = "Crop: ${item.parameters.intendedCrop}",
                                 style = MaterialTheme.typography.titleMedium,
@@ -234,6 +232,7 @@ private fun SoilResultSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
@@ -245,7 +244,7 @@ private fun SoilResultSection(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                IconButton(onClick = onDismiss) {
                     Icon(imageVector = Icons.Default.Close, contentDescription = "Close")
                 }
             }
@@ -293,7 +292,7 @@ private fun SoilResultSection(
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 assessment.recommendedCrops.forEach { crop ->
                     SuggestionChip(
                         onClick = {},

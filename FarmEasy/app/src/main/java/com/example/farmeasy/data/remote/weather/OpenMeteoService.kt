@@ -89,7 +89,7 @@ class OpenMeteoService(private val client: HttpClient) {
         }
 
         return WeatherReport(
-            locationName = "Farm Region (${"%.2f".format(lat)}, ${"%.2f".format(lng)})",
+            locationName = "Local weather",
             temperatureCelsius = temp,
             humidityPercent = hum,
             windSpeedKmh = wind,

@@ -1,5 +1,6 @@
 package com.example.farmeasy
 
+import com.example.farmeasy.data.repository.FarmerCatalog
 import com.example.farmeasy.core.ml.SoilRecommendationEngine
 import com.example.farmeasy.data.sample.SampleData
 import com.example.farmeasy.data.repository.indianMobileNumber
@@ -238,9 +239,18 @@ class FarmEasyDomainTests {
     }
 
     @Test
-    fun sampleData_containsExpectedSchemes() {
-        assertFalse(SampleData.sampleSchemes.isEmpty())
-        val pmKisan = SampleData.sampleSchemes.find { it.id == "scheme_pm_kisan" }
+    fun directory_containsExpectedSchemes() {
+        val schemes = FarmerCatalog.schemes
+        val loans = FarmerCatalog.loans
+        assertTrue(schemes.any { it.matches("cotton") })
+        assertTrue(schemes.any { it.matches("Maharashtra") })
+        assertTrue(schemes.all { it.access.isNotBlank() && it.officialUrl.startsWith("https://") })
+        assertTrue(loans.any { it.matches(" ACC ") })
+        assertTrue(loans.any { it.matches("dairy") })
+        assertTrue(loans.all { it.officialUrl.startsWith("https://") })
+        assertEquals(loans.size, loans.distinctBy { it.id }.size)
+        assertEquals(schemes.size, schemes.distinctBy { it.id }.size)
+        val pmKisan = FarmerCatalog.schemes.find { it.id == "scheme_pm_kisan" }
         assertNotNull(pmKisan)
         assertEquals("Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)", pmKisan?.title)
     }
@@ -293,7 +303,8 @@ open class FakeDiseaseRepository : com.example.farmeasy.domain.repository.Diseas
 
 open class FakeChatRepository : com.example.farmeasy.domain.repository.ChatRepository {
     override fun getMessages(): Flow<List<ChatMessage>> = flowOf(emptyList())
-    override suspend fun sendMessage(prompt: String, language: String): Result<ChatMessage> {
+    override suspend fun transcribe(pcm: ByteArray) = "test" to "english"
+    override suspend fun sendMessage(prompt: String, language: String, voice: Boolean, context: String): Result<ChatMessage> {
         return Result.success(ChatMessage(sender = MessageSender.ASSISTANT, text = "Reply", language = language))
     }
     override suspend fun clearChat(): Result<Unit> = Result.success(Unit)

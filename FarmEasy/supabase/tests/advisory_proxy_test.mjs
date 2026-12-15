@@ -11,9 +11,9 @@ globalThis.Deno = {
   serve: (callback) => { handler = callback; }
 };
 globalThis.fetch = async (url) => {
-  if (url.includes("consume_advisory_quota")) {
+  if (url.includes("farmeasy_ai_budget")) {
     if (quotaMode === "unauthorized") return new Response("", { status: 401 });
-    return Response.json(quotaMode === "allow");
+    return Response.json(quotaMode === "allow" ? "reserved" : "hourly");
   }
   providerCalls++;
   return Response.json({ choices: [{ message: { content: "Test response" } }] });
@@ -47,6 +47,9 @@ test("enforces quota before contacting Groq", async () => {
 });
 test("returns successful advisory text", async () => {
   quotaMode = "allow";
-  assert.deepEqual(await (await handler(request(payload))).json(), { answer: "Test response" });
+  const result = await (await handler(request(payload))).json();
+  assert.equal(result.answer, "Test response");
+  assert.equal(result.advisory.provider, "groq");
+  assert.deepEqual(Object.keys(result.advisory).sort(), ["model", "ms", "provider", "tokens"]);
   assert.equal(providerCalls, 1);
 });

@@ -131,7 +131,7 @@ private fun FarmParcelCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = farm.name,
                     style = MaterialTheme.typography.titleLarge,
@@ -152,7 +152,7 @@ private fun FarmParcelCard(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Location: ${farm.locationName} (${"%.3f".format(farm.latitude)}, ${"%.3f".format(farm.longitude)})",
+            text = farm.locationName,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -168,6 +168,7 @@ private fun FarmParcelCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
+                    modifier = Modifier.weight(1f),
                     text = "Cultivated Crops (${crops.size}):",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
@@ -218,7 +219,7 @@ private fun FarmParcelCard(
                             }
                             IconButton(
                                 onClick = { onDeleteCrop(crop) },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,

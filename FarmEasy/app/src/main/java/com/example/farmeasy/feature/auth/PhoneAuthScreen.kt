@@ -105,7 +105,7 @@ fun PhoneAuthScreen(
 
     Scaffold { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState())
                 .padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FarmHeader()
@@ -306,11 +306,8 @@ internal fun ProfileForm(phone: String, busy: Boolean, initial: Farmer? = null, 
     var taluka by rememberSaveable { mutableStateOf(initial?.region?.taluka.orEmpty()) }
     var locality by rememberSaveable { mutableStateOf(initial?.region?.locality.orEmpty()) }
     var pin by rememberSaveable { mutableStateOf(initial?.region?.pinCode.orEmpty()) }
-    var lat by rememberSaveable { mutableStateOf(initial?.region?.latitude?.toString().orEmpty()) }
-    var lng by rememberSaveable { mutableStateOf(initial?.region?.longitude?.toString().orEmpty()) }
     var language by rememberSaveable { mutableStateOf(initial?.preferredLanguage ?: "English") }
     var locationStep by rememberSaveable { mutableStateOf(false) }
-    var showCoordinates by rememberSaveable { mutableStateOf(lat.isNotEmpty() || lng.isNotEmpty()) }
     androidx.activity.compose.BackHandler(enabled = locationStep && !busy) { locationStep = false }
     Text(if (locationStep) "Step 2 of 2" else "Step 1 of 2", color = MaterialTheme.colorScheme.primary)
     LinearProgressIndicator(progress = { if (locationStep) 1f else .5f }, modifier = Modifier.fillMaxWidth())
@@ -338,21 +335,15 @@ internal fun ProfileForm(phone: String, busy: Boolean, initial: Farmer? = null, 
     OnboardingField("Village or city", locality, 120) { locality = it }
     OnboardingField("6-digit PIN code", pin, 6, KeyboardType.Number) { pin = it.filter { c -> c in '0'..'9' } }
     if (pin.isNotEmpty() && !Regex("[1-9][0-9]{5}").matches(pin)) Text("Enter a 6-digit PIN starting with 1 to 9.")
-    if (showCoordinates) {
-        OnboardingField("Latitude (optional)", lat, 16) { lat = it }
-        OnboardingField("Longitude (optional)", lng, 16) { lng = it }
-    } else {
-        TextButton(onClick = { showCoordinates = true }) { Text("Add GPS coordinates (optional)") }
+    val original = initial?.region?.takeIf {
+        it.locality == locality.trim() && it.district == district.trim() && it.state == state.trim() &&
+            it.taluka == taluka.trim() && it.pinCode == pin
     }
-    val coordinatesValid = (lat.isBlank() && lng.isBlank()) ||
-        (lat.toDoubleOrNull()?.let { it in -90.0..90.0 } == true &&
-            lng.toDoubleOrNull()?.let { it in -180.0..180.0 } == true)
-    val ready = coordinatesValid && name.trim().length >= 2 && listOf(state, district, taluka, locality).all { it.isNotBlank() } &&
+    val ready = name.trim().length >= 2 && listOf(state, district, taluka, locality).all { it.isNotBlank() } &&
         Regex("[1-9][0-9]{5}").matches(pin)
-    if (!coordinatesValid) HelpPanel("Enter both coordinates or leave both blank.", true)
     Button(modifier = actionSize, enabled = ready && !busy, onClick = {
         val region = RegionContext("India", state.trim(), district.trim(), taluka.trim(), locality.trim(),
-            pin, lat.toDoubleOrNull(), lng.toDoubleOrNull(), "Asia/Kolkata")
+            pin, original?.latitude, original?.longitude, "Asia/Kolkata")
         onSave((initial ?: Farmer(name = "", phone = phone, email = email)).copy(name = name.trim(), phone = phone, state = region.state,
             district = region.district, preferredLanguage = language, region = region))
     }) { Text("Save profile") }

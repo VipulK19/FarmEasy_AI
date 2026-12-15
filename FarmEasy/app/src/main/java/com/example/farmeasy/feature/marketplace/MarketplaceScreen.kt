@@ -1,5 +1,6 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -114,11 +115,7 @@ private fun ProductItemCard(
     onAddToCart: () -> Unit
 ) {
     FarmEasyCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer
@@ -163,11 +160,7 @@ private fun ProductItemCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        WrappingCardRow {
             Text(
                 text = "₹${"%.2f".format(product.price)}",
                 style = MaterialTheme.typography.titleLarge,

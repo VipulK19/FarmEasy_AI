@@ -35,7 +35,7 @@ fun AddEditFarmScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Register Farm Parcel", fontWeight = FontWeight.Bold) },
+                title = { Text("Add a farm", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -52,7 +52,7 @@ fun AddEditFarmScreen(
                 .padding(Spacing.medium)
         ) {
             Text(
-                text = "Enter parcel specifications to link local soil data and crop sowing cycles.",
+                text = "Enter your farm name and size, then choose its village.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -90,18 +90,10 @@ fun AddEditFarmScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            FormTextField(
-                value = uiState.locationNameInput,
-                onValueChange = { onEvent(FarmUiEvent.LocationChanged(it)) },
-                label = "Village / Tehsil Location",
-                placeholder = "e.g. Haveli, Pune",
-                leadingIcon = Icons.Default.LocationOn
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-            FormTextField(uiState.latitudeInput, { onEvent(FarmUiEvent.LatitudeChanged(it)) }, label = "Latitude")
-            Spacer(modifier = Modifier.height(12.dp))
-            FormTextField(uiState.longitudeInput, { onEvent(FarmUiEvent.LongitudeChanged(it)) }, label = "Longitude")
+            com.example.farmeasy.ui.components.PlacePicker(
+                initial = uiState.village, language = uiState.language, onEdit = { onEvent(FarmUiEvent.LocationChanged(null)) }
+            ) { onEvent(FarmUiEvent.LocationChanged(it)) }
+            uiState.place?.let { Text(it.label, color = MaterialTheme.colorScheme.primary) }
 
             if (uiState.errorMessage != null) {
                 Spacer(modifier = Modifier.height(10.dp))

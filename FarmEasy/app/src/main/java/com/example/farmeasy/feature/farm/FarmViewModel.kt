@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.farmeasy.domain.model.Crop
 import com.example.farmeasy.domain.model.Farm
+import com.example.farmeasy.domain.model.WeatherPlace
 import com.example.farmeasy.domain.usecase.ManageFarmUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,9 +21,9 @@ data class FarmUiState(
     val farmNameInput: String = "",
     val farmAreaInput: String = "",
     val soilTypeInput: String = "Medium Black Soil",
-    val locationNameInput: String = "",
-    val latitudeInput: String = "",
-    val longitudeInput: String = "",
+    val place: WeatherPlace? = null,
+    val village: String = "",
+    val language: String = "English",
     val isSaveSuccess: Boolean = false,
     // Add Crop Modal
     val showAddCropDialog: Boolean = false,
@@ -41,9 +42,7 @@ sealed interface FarmUiEvent {
     data class FarmNameChanged(val name: String) : FarmUiEvent
     data class FarmAreaChanged(val area: String) : FarmUiEvent
     data class SoilTypeChanged(val type: String) : FarmUiEvent
-    data class LocationChanged(val location: String) : FarmUiEvent
-    data class LatitudeChanged(val value: String) : FarmUiEvent
-    data class LongitudeChanged(val value: String) : FarmUiEvent
+    data class LocationChanged(val place: WeatherPlace?) : FarmUiEvent
     object SaveFarm : FarmUiEvent
     object ResetSaveState : FarmUiEvent
     data class ConfirmDeleteFarm(val farm: Farm) : FarmUiEvent
@@ -64,7 +63,8 @@ sealed interface FarmUiEvent {
 }
 
 class FarmViewModel(
-    private val manageFarmUseCase: ManageFarmUseCase
+    private val manageFarmUseCase: ManageFarmUseCase,
+    private val auth: com.example.farmeasy.domain.repository.AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FarmUiState())
@@ -75,6 +75,11 @@ class FarmViewModel(
 
     init {
         loadFarms()
+        viewModelScope.launch {
+            auth.getCurrentFarmer().collect { farmer ->
+                _uiState.update { it.copy(village = farmer?.region?.locality.orEmpty(), language = farmer?.preferredLanguage ?: "English") }
+            }
+        }
     }
 
     private fun loadFarms() {
@@ -113,10 +118,7 @@ class FarmViewModel(
             is FarmUiEvent.FarmNameChanged -> _uiState.update { it.copy(farmNameInput = event.name, errorMessage = null) }
             is FarmUiEvent.FarmAreaChanged -> _uiState.update { it.copy(farmAreaInput = event.area, errorMessage = null) }
             is FarmUiEvent.SoilTypeChanged -> _uiState.update { it.copy(soilTypeInput = event.type) }
-            is FarmUiEvent.LocationChanged -> _uiState.update { it.copy(locationNameInput = event.location) }
-
-            is FarmUiEvent.LatitudeChanged -> _uiState.update { it.copy(latitudeInput = event.value, errorMessage = null) }
-            is FarmUiEvent.LongitudeChanged -> _uiState.update { it.copy(longitudeInput = event.value, errorMessage = null) }
+            is FarmUiEvent.LocationChanged -> _uiState.update { it.copy(place = event.place, errorMessage = null) }
             is FarmUiEvent.SaveFarm -> saveFarm()
             is FarmUiEvent.ResetSaveState -> _uiState.update { it.copy(isSaveSuccess = false) }
             is FarmUiEvent.ConfirmDeleteFarm -> _uiState.update { it.copy(farmToDelete = event.farm) }
@@ -150,12 +152,9 @@ class FarmViewModel(
             return
         }
 
-        val latitude = s.latitudeInput.toDoubleOrNull()
-        val longitude = s.longitudeInput.toDoubleOrNull()
-        if (s.locationNameInput.isBlank() || latitude == null || longitude == null ||
-            latitude !in -90.0..90.0 || longitude !in -180.0..180.0
-        ) {
-            _uiState.update { it.copy(errorMessage = "Enter a location name and valid farm coordinates.") }
+        val location = s.place
+        if (location == null || !location.valid) {
+            _uiState.update { it.copy(errorMessage = "Search for your village and tap the matching place.") }
             return
         }
 
@@ -163,8 +162,8 @@ class FarmViewModel(
             name = s.farmNameInput.trim(),
             areaInAcres = area,
             soilType = s.soilTypeInput,
-            locationName = s.locationNameInput.trim(),
-            latitude = latitude, longitude = longitude
+            locationName = location.label,
+            latitude = location.lat, longitude = location.lng
         )
 
         viewModelScope.launch {

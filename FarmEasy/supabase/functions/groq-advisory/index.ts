@@ -1,3 +1,7 @@
+import { withBudget } from "../_shared/budget.ts";
+import { transcribe } from "../_shared/speech.ts";
+import { complete, providers, ProviderLimit } from "../_shared/ai.ts";
+
 const respond = (status: number, body: Record<string, unknown>) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -6,7 +10,10 @@ Deno.serve(async (request) => {
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return respond(401, { error: "Sign in required" });
 
-  let input: { prompt?: unknown; language?: unknown } | null;
+  if (request.headers.get("Content-Type")?.split(";")[0] === "application/octet-stream")
+    return transcribe(request, authorization);
+
+  let input: { feature?: unknown; prompt?: unknown; language?: unknown } | null;
   try {
     const reader = request.body?.getReader();
     if (!reader) return respond(400, { error: "Missing request" });
@@ -37,44 +44,28 @@ Deno.serve(async (request) => {
   if (!prompt || prompt.length > 3000 || typeof language !== "string" || !["English", "Hindi", "Marathi"].includes(language)) {
     return respond(400, { error: "Invalid advisory prompt or language" });
   }
-  const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_ANON_KEY");
-  const groqKey = Deno.env.get("GROQ_API_KEY");
-  if (!url || !key || !groqKey) return respond(503, { error: "Advisory not configured" });
-
-  try {
-    // PostgREST verifies the caller's JWT and atomically consumes their own allowance.
-    const quota = await fetch(url + "/rest/v1/rpc/consume_advisory_quota", {
-      method: "POST",
-      headers: { apikey: key, Authorization: authorization, "Content-Type": "application/json" },
-      body: "{}",
-      signal: AbortSignal.timeout(5000),
-    });
-    if ([401, 403].includes(quota.status)) return respond(401, { error: "Sign in required" });
-    if (!quota.ok) return respond(503, { error: "Advisory temporarily unavailable" });
-    if (await quota.json() !== true) return respond(429, { error: "Advisory limit reached or onboarding is required" });
-
-    const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b",
-        max_completion_tokens: 900,
-        temperature: 0.3,
-        messages: [{
-          role: "system",
-          content: "Provide tentative agricultural guidance for Indian farmers in " + language +
-            ". Never invent government benefits, market prices or pesticide doses. Use local extension for confirmation. " +
-            "Keep sections explicitly requested by the supplied prompt and omit personal identifiers.",
-        }, { role: "user", content: prompt }],
-      }),
-    });
-    if (!upstream.ok) return respond(503, { error: "Advisory provider unavailable" });
-    const answer = (await upstream.json())?.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) return respond(502, { error: "Empty advisory" });
-    return respond(200, { answer: answer.trim() });
-  } catch {
-    return respond(503, { error: "Advisory temporarily unavailable" });
-  }
+  const order = providers(request);
+  if (!order.length) return respond(503, { error: "Advisory not configured" });
+  const feature = input?.feature === "voice" || input?.feature === "recommendations" ? input.feature : "chat";
+  return withBudget(authorization, feature, async () => {
+    try {
+      const result = await complete(order, {
+        prompt,
+        system: "Give practical, tentative guidance for Indian farmers in " + language +
+          ". Answer only in that language. Use everyday words and short sentences. " +
+          (language === "Marathi" ? "शेतकऱ्याला समजेल अशा नैसर्गिक मराठीत लिहा. हिंदी शब्द टाळा. " :
+            language === "Hindi" ? "सरल हिंदी में जवाब दें। " : "") +
+          "Never invent benefits, prices, weather or pesticide doses. " +
+          "Recommend local extension for confirmation. Preserve the requested format and omit personal identifiers."
+      });
+      const { value: answer, provider, model, ms, tokens } = result;
+      return respond(200, { answer, advisory: { provider, model, ms, tokens } });
+    } catch (e) {
+      if (e instanceof ProviderLimit) return Response.json({ error: "provider_busy" }, {
+        status: 503, headers: { "Retry-After": String(Math.ceil(e.seconds)), "Cache-Control": "no-store" }
+      });
+      if (e instanceof Error && /^\d{3}$/.test(e.message)) return respond(503, { error: "provider_" + e.message });
+      return respond(503, { error: "Advisory temporarily unavailable" });
+    }
+  });
 });

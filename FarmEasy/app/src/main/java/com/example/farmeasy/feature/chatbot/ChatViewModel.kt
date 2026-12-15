@@ -38,15 +38,11 @@ class ChatViewModel(
     private val audioSpeechManager: AudioSpeechManager
 ) : ViewModel() {
 
+    private var previousQuestion = ""
+    private var previousReply = ""
+    private var lastAnswer = 0L
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
-
-    val suggestedQuestions = listOf(
-        "Why are my tomato leaves turning yellow?",
-        "What is the best fertilizer dose for wheat at tillering?",
-        "How to protect cotton from pink bollworm organically?",
-        "What is the procedure to apply for PM-KISAN subsidy?"
-    )
 
     init {
         loadMessagesAndPreferences()
@@ -103,8 +99,13 @@ class ChatViewModel(
         _uiState.update { it.copy(inputPrompt = "", isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val result = sendChatMessageUseCase.send(prompt, lang)
+            val context = if (lastAnswer > 0 && android.os.SystemClock.elapsedRealtime() - lastAnswer < 180000 &&
+                prompt != previousQuestion && previousReply.isNotBlank()) previousQuestion.take(350) + "\n" + previousReply.take(700) else ""
+            val result = sendChatMessageUseCase.send(prompt, lang, context = context)
             if (result.isSuccess) {
+                previousQuestion = prompt
+                previousReply = result.getOrThrow().text
+                lastAnswer = android.os.SystemClock.elapsedRealtime()
                 _uiState.update { it.copy(isLoading = false) }
             } else {
                 _uiState.update {
@@ -120,6 +121,9 @@ class ChatViewModel(
 
     private fun clearChat() {
         viewModelScope.launch {
+            previousQuestion = ""
+            previousReply = ""
+            lastAnswer = 0L
             sendChatMessageUseCase.clear()
             _uiState.update { it.copy(showClearConfirmation = false) }
         }

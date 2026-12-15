@@ -15,12 +15,13 @@ sealed interface AnalysisState {
     object Idle : AnalysisState
     object Loading : AnalysisState
     data class Success(val analysis: CropDiseaseAnalysis) : AnalysisState
-    data class LowConfidence(val message: String) : AnalysisState
+    data class LowConfidence(val observation: String, val reasonCode: String) : AnalysisState
     data class Error(val message: String) : AnalysisState
 }
 
 data class DiseaseUiState(
     val language: String = "English",
+    val knownCrop: String? = null,
     val photo: ByteArray? = null,
     val retrySeconds: Int = 0,
     val accountLimit: Boolean = false,
@@ -34,6 +35,7 @@ data class DiseaseUiState(
 )
 
 sealed interface DiseaseUiEvent {
+    data class CropSelected(val name: String?) : DiseaseUiEvent
     data class ImageSelected(val uriString: String?) : DiseaseUiEvent
     data class Open(val report: CropDiseaseAnalysis) : DiseaseUiEvent
     data class Delete(val id: String) : DiseaseUiEvent
@@ -74,6 +76,9 @@ class DiseaseViewModel(
     fun onEvent(event: DiseaseUiEvent) {
         if (_uiState.value.isAnalyzing) return
         when (event) {
+            is DiseaseUiEvent.CropSelected -> _uiState.update {
+                it.copy(knownCrop = event.name, currentAnalysis = null, errorMessage = null, analysisState = AnalysisState.Idle)
+            }
             is DiseaseUiEvent.Open -> {
                 val report = event.report
                 _uiState.update { it.copy(currentAnalysis = report, imageUriString = null, photo = null,
@@ -91,7 +96,7 @@ class DiseaseViewModel(
             }
             is DiseaseUiEvent.ImageSelected -> _uiState.update {
                 it.copy(
-                    imageUriString = event.uriString, photo = null,
+                    imageUriString = event.uriString, photo = null, knownCrop = null,
                     errorMessage = null,
                     analysisState = AnalysisState.Idle,
                     currentAnalysis = null
@@ -134,7 +139,7 @@ class DiseaseViewModel(
             )
         }
         viewModelScope.launch {
-            val result = analyzeDiseaseUseCase.analyze("Auto-Detect", s.imageUriString)
+            val result = analyzeDiseaseUseCase.analyze(s.knownCrop ?: "Auto-Detect", s.imageUriString)
             if (result.isSuccess) {
                 val analysis = result.getOrNull()!!
                 _uiState.update {
@@ -158,8 +163,9 @@ class DiseaseViewModel(
                     return@launch
                 }
                 val errMessage = result.exceptionOrNull()?.message ?: "Analysis could not be completed."
-                val isLowConf = result.exceptionOrNull() is UnrecognizedCropImage
-                val state = if (isLowConf) AnalysisState.LowConfidence(errMessage) else AnalysisState.Error(errMessage)
+                val uncertain = result.exceptionOrNull() as? UnrecognizedCropImage
+                val state = if (uncertain != null) AnalysisState.LowConfidence(uncertain.observation, uncertain.reasonCode)
+                    else AnalysisState.Error(errMessage)
 
                 _uiState.update {
                     it.copy(

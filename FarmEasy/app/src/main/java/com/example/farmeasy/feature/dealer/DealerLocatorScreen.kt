@@ -103,6 +103,7 @@ private fun DealerCard(
         ) {
             Text(
                 text = dealer.businessName,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -139,10 +140,9 @@ private fun DealerCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
         ) {
             OutlinedButton(
                 onClick = { onCall(dealer.phone) },
@@ -152,8 +152,6 @@ private fun DealerCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Call")
             }
-
-            Spacer(modifier = Modifier.width(8.dp))
 
             Button(
                 onClick = { onOpenMap(dealer.latitude, dealer.longitude, dealer.businessName) },

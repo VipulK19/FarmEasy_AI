@@ -96,8 +96,6 @@ def assess_cloud(model, row):
     scores = model.router.scores(load_rgb(path, model.router.size))
     first, second = (-scores).argsort()[:2]
     route = model.router.labels[first] if accepted(scores[first], scores[second]) else None
-    if route == "unknown":
-        return {"status": "uncertain"}
     payload = dict(image=base64.b64encode(path.read_bytes()).decode(), language="English", route=route)
     if "label" in row["local"]:
         payload["local"] = row["local"]["label"].replace("___", " - ").replace("_", " ").replace(

@@ -18,7 +18,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 
-class UnrecognizedCropImage(reason: String = "The image could not be identified.") : IllegalArgumentException(
+class UnrecognizedCropImage(
+    reason: String = "The image could not be identified.",
+    val observation: String = "",
+    val reasonCode: String = ""
+) : IllegalArgumentException(
     "Unrecognized Object. $reason Try a clear, close-up photo of one supported leaf, fruit, or vegetable."
 )
 
@@ -160,7 +164,7 @@ class CropDiseaseClassifier(private val context: Context) {
             val routes = predict(router, bitmap, ROUTER_SIZE, routeLabels.size)
             val ranked = rank(routes)
             val route = routeLabels[ranked.first()].takeIf { accepted(routes[ranked[0]], routes[ranked[1]]) }
-            if (route == "unknown") throw UnrecognizedCropImage()
+            // The router has no field, stalk or flower class. The server checks these scenes separately.
             val candidate = try { classifyBitmap(bitmap, uri, routes).topPrediction } catch (_: UnrecognizedCropImage) { null }
             PreparedCrop(jpeg, candidate, route)
         } finally {

@@ -92,6 +92,8 @@ data class CropDiseaseAnalysis(
     val isDemoResult: Boolean = false,
     val imageKind: CropImageKind = CropImageKind.LEAF,
     val part: String = "leaf",
+    val scene: String = "unknown",
+    val farmerCrop: String? = null,
     val status: String = "local",
     val condition: String = "",
     val language: String = "English",
@@ -145,7 +147,7 @@ data class AgriculturalRecommendation(
     val actionSuggested: String,
     val rationale: String,
     val safetyPrecautions: String,
-    val confidenceScore: Float = 0.88f,
+    val confidenceScore: Float? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -161,9 +163,13 @@ data class Scheme(
     val requiredDocuments: List<String>,
     val applicationSteps: String,
     val officialUrl: String,
-    val lastVerifiedDate: String = "2026-03-01",
+    val lastVerifiedDate: String,
+    val access: String,
     val category: String = "Financial Support" // Subsidy, Insurance, Irrigation, Machinery
-)
+) {
+    fun matches(query: String) = listOf(title, category, benefitSummary, ministry, access, eligibility)
+        .any { it.contains(query.trim(), ignoreCase = true) }
+}
 
 /**
  * Agricultural loan / credit information
@@ -177,7 +183,10 @@ data class LoanInformation(
     val tenure: String,
     val eligibilityCriteria: String,
     val officialUrl: String
-)
+) {
+    fun matches(query: String) = listOf(bankName, schemeName, eligibilityCriteria)
+        .any { it.contains(query.trim(), ignoreCase = true) }
+}
 
 /**
  * Agricultural dealer / supplier locator
