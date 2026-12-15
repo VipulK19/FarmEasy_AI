@@ -259,9 +259,9 @@ fun DiseaseDetectionScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            Text(t("Groq will check the photo with available district and weather information. FarmEasy saves the photo and report privately to your account.",
-                "Groq फोटो और उपलब्ध जिले व मौसम की जानकारी जाँचेगा। फोटो और रिपोर्ट आपके निजी खाते में सहेजे जाएँगे।",
-                "Groq फोटो आणि उपलब्ध जिल्हा व हवामानाची माहिती तपासेल. फोटो आणि अहवाल तुमच्या खाजगी खात्यात जतन होतील."),
+            Text(t("NVIDIA and, if needed, Groq process your photo and available district and weather details. FarmEasy saves the photo and report privately to your account.",
+                "NVIDIA और ज़रूरत पड़ने पर Groq आपकी फोटो और उपलब्ध जिले व मौसम की जानकारी जाँचेंगे। फोटो और रिपोर्ट आपके निजी खाते में सहेजे जाएँगे।",
+                "NVIDIA आणि गरज पडल्यास Groq तुमचा फोटो आणि उपलब्ध जिल्हा व हवामानाची माहिती तपासतील. फोटो आणि अहवाल तुमच्या खाजगी खात्यात जतन होतील."),
                 style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(8.dp))
             PrimaryButton(

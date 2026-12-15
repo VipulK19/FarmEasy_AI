@@ -276,7 +276,7 @@ fun RecommendationCard(
                 )
             }
             Text(
-                text = "Confidence: ${(recommendation.confidenceScore * 100).toInt()}%",
+                text = recommendation.confidenceScore?.let { "Confidence: ${(it * 100).toInt()}%" } ?: "AI guidance",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )

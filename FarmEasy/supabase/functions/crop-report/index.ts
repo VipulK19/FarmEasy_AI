@@ -1,3 +1,5 @@
+import { complete, providers, ProviderLimit } from "../_shared/ai.ts";
+
 // Independent image assessment, then a separate, image-free advisory request.
 const crops = "apple banana beetroot blueberry cabbage carrot cauliflower cherry corn cucumber eggplant garlic ginger grape jalapeno kiwi lemon lettuce mango onion orange paprika peach pear peas pineapple pomegranate potato radish raspberry soybean spinach squash strawberry tomato turnip watermelon rice wheat cotton sugarcane papaya guava brinjal okra millet sorghum groundnut sunflower".split(" ").concat(["bell pepper", "chilli pepper", "sweet potato"]);
 const specific: Record<string, string[]> = {
@@ -93,16 +95,6 @@ function leafAgreement(local: unknown, crop: string, part: string, condition: st
 const validText = (x: unknown) => typeof x === "string" && x.trim().length >= 3 && x.length <= 600 &&
   !/[\p{N}%<>]|https?:|\b(?:spray|fungicide|insecticide|pesticide|herbicide|dose|ppm|mg|ml|copper|sulfur|mancozeb)\b|फवार|कीटनाशक|छिड़क|मात्रा|बुरशीनाशक|दवा/iu.test(x);
 
-class ProviderLimit extends Error {
-  readonly seconds: number;
-  readonly stage: string;
-  constructor(seconds: number, stage: string) {
-    super("provider_429");
-    this.seconds = seconds;
-    this.stage = stage;
-  }
-}
-
 function limited(error: string, seconds: number) {
   const delay = Math.max(1, Math.ceil(seconds));
   return Response.json({ error, retryAfter: delay }, {
@@ -153,8 +145,8 @@ Deno.serve(async (request) => {
       image.length > 1333336 || image.length % 4) return respond(400, { error: "Invalid JPEG or language" });
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_ANON_KEY");
-  const groqKey = Deno.env.get("GROQ_API_KEY");
-  if (!url || !key || !groqKey) return respond(503, { error: "Advisory not configured" });
+  const order = providers(request);
+  if (!url || !key || !order.length) return respond(503, { error: "Advisory not configured" });
 
   const ticket = crypto.randomUUID();
   const reserve = (action: "reserve" | "release") => fetch(url + "/rest/v1/rpc/" + action + "_crop_check", {
@@ -175,34 +167,18 @@ Deno.serve(async (request) => {
     if (state !== "reserved") return respond(503, { error: "quota_unavailable" });
     reserved = true;
 
-    async function generate(model: string, prompt: string, jpeg?: string) {
-      const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST", signal: AbortSignal.timeout(30000),
-        headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, temperature: 0, max_completion_tokens: jpeg ? 1300 : 1500,
-          ...(model.startsWith("openai/") ? {reasoning_effort: "low"} : {}),
-          response_format: {type:"json_object"}, messages: [{role:"user",content: jpeg ?
-            [{type:"text",text:prompt}, {type:"image_url",image_url:{url:"data:image/jpeg;base64," + jpeg}}] : prompt}]
-        })
-      });
-      if (upstream.status === 429) {
-        const retry = Number(upstream.headers.get("retry-after"));
-        throw new ProviderLimit(Number.isFinite(retry) && retry > 0 ? retry : 60, jpeg ? "vision" : "advice");
-      }
-      if (!upstream.ok) throw new Error(String(upstream.status));
-      return JSON.parse((await upstream.json()).choices[0].message.content);
-    }
-    const model = Deno.env.get("GROQ_VISION_MODEL") ?? "qwen/qwen3.8-27b";
     const hint = knownCrop ? " Farmer suggests " + knownCrop +
       ". Use only if visually consistent. Reject contradictory images and never infer health from the suggestion." : "";
-    const result = await generate(model, visionPrompt.replace("LANGUAGE", language) + hint, image);
+    const vision = await complete(order, { prompt: visionPrompt.replace("LANGUAGE", language) + hint, jpeg: image });
+    const result = vision.value;
+    const metrics = ({provider, model, ms, tokens}: typeof vision) => ({provider, model, ms, tokens});
     const { clear, part, status, condition: candidate, observed } = result ?? {};
     const crop = result?.crop === "brinjal" ? "eggplant" : result?.crop;
     const scene = ["field","plant","detail"].includes(result?.scene) ? result.scene : "unknown";
     let condition = candidate;
     const uncertain = (reason: string) => {
       completed = true;
-      return respond(200, {status:"uncertain", reason,
+      return respond(200, {status:"uncertain", reason, vision:metrics(vision),
         ...(parts.includes(part) && validText(observed) ? {part,observed} : {})});
     };
     if (clear !== true || !crops.includes(crop) || !parts.includes(part) ||
@@ -210,6 +186,10 @@ Deno.serve(async (request) => {
         !(groups[status].includes(condition) || (status === "disease" && specific[crop]?.includes(condition))) ||
         !fitsPart(part,condition))
       return uncertain("evidence");
+    // Isolated leaves can look like an unrelated crop. Require independent
+    // host evidence or a farmer-confirmed crop before accepting an Omni close-up.
+    if (vision.provider === "nvidia" && part === "leaf" && !["field","plant"].includes(scene) &&
+        !knownCrop && !input?.local && !input?.route) return uncertain("evidence");
     if (condition === "leaf striping" && /\b(white|pale)\b/i.test(observed) &&
         /\b(midrib|center|centre|central)\b/i.test(observed) && !/\b(multiple|several|lateral)\b/i.test(observed))
       return uncertain("midrib");
@@ -246,8 +226,8 @@ For stress, explain that the cause is unresolved. Consider moisture, crop stage 
 For healthy give maintenance and monitoring only, no treatments or claims the entire plant is healthy.
 Nutrient stress requires testing before amendments. For nonspecific symptoms explain uncertainty and seek confirmation.`;
     const fields = ["title","cause","damage","action","organic","prevention","regional"];
-    const textModel = Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b";
-    const advice = await generate(textModel, prompt);
+    const report = await complete(order, { prompt });
+    const advice = report.value;
     if (!advice || typeof advice !== "object") return respond(502, {error:"advice_validation"});
     const fallback = language === "Hindi" ? "स्थानीय कृषि विशेषज्ञ से जाँच करवाएँ।" :
       language === "Marathi" ? "स्थानिक कृषी तज्ज्ञांकडून तपासणी करून घ्या." :
@@ -260,7 +240,7 @@ Nutrient stress requires testing before amendments. For nonspecific symptoms exp
     for (const k of fields) if (!validText(advice[k])) advice[k] = fallback;
     if (language === "English") advice.title = condition;
     completed = true;
-    return respond(200, {crop, scene, part, status, condition, observed, language, leafAgreement:agreement === "exact",
+    return respond(200, {vision:metrics(vision), advisory:metrics(report), crop, scene, part, status, condition, observed, language, leafAgreement:agreement === "exact",
       advice:Object.fromEntries(fields.map(k => [k, advice[k]]))});
   } catch (e) {
     if (e instanceof ProviderLimit) return limited("provider_" + e.stage, e.seconds);

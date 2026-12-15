@@ -73,6 +73,7 @@ class CropReportService(
                 authorize(token)
                 contentType(ContentType.Application.Json)
                 timeout { requestTimeoutMillis = 105000; socketTimeoutMillis = 100000 }
+                header("X-FarmEasy-AI", "dual-v1")
                 setBody(payload)
             }
             when (response.status.value) {

@@ -111,6 +111,12 @@ fun VoiceAssistantScreen(
                 }
             }
 
+            Spacer(Modifier.height(8.dp))
+            Text(t("NVIDIA or Groq receives the text of your farming question.",
+                "आपका सवाल लिखित रूप में NVIDIA या Groq को भेजा जाता है।",
+                "तुमचा प्रश्न मजकूर स्वरूपात NVIDIA किंवा Groq कडे पाठवला जातो."),
+                textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+
             // Animated Mic Button
             Box(
                 contentAlignment = Alignment.Center,

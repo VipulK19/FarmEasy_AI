@@ -6,6 +6,7 @@ import com.example.farmeasy.domain.model.MessageSender
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
+import io.ktor.client.plugins.timeout
 import io.ktor.http.*
 import kotlinx.serialization.Serializable
 
@@ -23,6 +24,8 @@ class GroqService(private val client: HttpClient, private val auth: AuthReposito
             val response = client.post("${auth.projectNamespace}/functions/v1/groq-advisory") {
                 header("apikey", com.example.farmeasy.BuildConfig.SUPABASE_PUBLISHABLE_KEY)
                 bearerAuth(token)
+                header("X-FarmEasy-AI", "dual-v1")
+                timeout { requestTimeoutMillis = 50000; socketTimeoutMillis = 47000 }
                 contentType(ContentType.Application.Json)
                 setBody(AdvisoryRequest(prompt, language))
             }

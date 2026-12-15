@@ -6,7 +6,7 @@
 **UI Framework:** Jetpack Compose + Material 3 (Design System)  
 **Architecture:** Clean Architecture + MVVM + Offline-First Local Persistence  
 **Backend:** Supabase PostgreSQL + Edge Functions (Optional Cloud Sync)  
-**AI Advisory:** Groq-hosted LLM through an authenticated Supabase Edge Function
+**AI Advisory:** NVIDIA Nemotron 3 with Groq fallback via authenticated Supabase Edge Functions
 **Weather:** Open-Meteo REST API  
 
 ---
@@ -15,7 +15,7 @@
 
 **FarmEasy** is a unified mobile agricultural decision-support platform designed to empower farmers with actionable agronomic intelligence. The platform bridges the gap between field challenges and scientific expertise by offering:
 
-- **AI Agricultural Advisory:** Multilingual dialogue (English, Hindi, Marathi) powered by Groq-hosted LLMs with agronomic safety constraints.
+- **AI Agricultural Advisory:** Multilingual dialogue (English, Hindi, Marathi) using Nemotron 3 Ultra and a Groq backup with agronomic safety constraints.
 - **Crop Disease Detection:** On-device leaf classification across 38 crop and condition classes, with model scores and optional agronomic guidance.
 - **Soil Health & NPK Assessment:** Algorithmic fertility scoring based on ICAR standards, generating tailored fertilizer split applications (Urea, DAP, MOP, Lime/Gypsum).
 - **Custom Canvas Visualizations:** Native Jetpack Compose Canvas implementations for 7-day temperature/rain trend curves and circular NPK fertility gauges.
@@ -50,7 +50,7 @@ The application strictly follows **Clean Architecture** principles across Presen
 ┌───────────────────────────┴────────────────────────────┐
 │                       Data Layer                       │
 │    Local SQLite Helper (DAOs) + PreferencesDataStore   │
-│   Ktor HTTP REST Client (Open-Meteo, Supabase, Groq)   │
+│   Ktor HTTP REST Client (Open-Meteo, Supabase)         │
 │    Repository Implementations + Sample Data Seeder     │
 └────────────────────────────────────────────────────────┘
 ```
@@ -154,7 +154,7 @@ FarmEasy/
 
 ## 4. Supabase & Cloud Backend Configuration
 
-Use a Supabase staging project with the migrations and phone authentication enabled. Set the public URL and publishable key in the ignored `local.properties` using `local.properties.example`. Store the Groq key in the deployed Edge Function's environment. See [setup requirements](../SETUP_REQUIRED.md), [deployment](../DEPLOYMENT_GUIDE.md), and [implementation status](../IMPLEMENTATION_STATUS.md).
+Use a Supabase staging project with the migrations and phone authentication enabled. Set the public URL and publishable key in the ignored `local.properties` using `local.properties.example`. Store NVIDIA_API_KEY and GROQ_API_KEY as Supabase function secrets. See [setup requirements](../SETUP_REQUIRED.md), [deployment](../DEPLOYMENT_GUIDE.md), and [implementation status](../IMPLEMENTATION_STATUS.md).
 
 ---
 

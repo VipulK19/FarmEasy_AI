@@ -15,14 +15,14 @@ const advice = {
   regional:"Check leaf wetness"
 };
 const body = {image:"/9j/" + "A".repeat(128), language:"English"};
-async function run(candidate, extra = {}, response = advice) {
+async function run(candidate, extra = {}, response = advice, mode = "groq") {
   let calls = 0;
   globalThis.fetch = async () => {
     if (++calls === 1) return Response.json("reserved");
     return Response.json({choices:[{message:{content:JSON.stringify(calls === 2 ? candidate : response)}}]});
   };
   const result = await handler(new Request("https://example.invalid", {
-    method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify({...body,...extra})
+    method:"POST",headers:{authorization:"Bearer test","X-FarmEasy-AI":mode},body:JSON.stringify({...body,...extra})
   }));
   return {status:result.status, data:await result.json(), calls};
 }
@@ -152,4 +152,17 @@ test("shared visual signs can support a symptom report but cannot inherit a dise
   assert.equal((await run({...candidate,condition:"powdery mildew"},local)).data.leafAgreement,true);
   assert.equal((await run({...candidate,condition:"rust"},local)).data.status,"uncertain");
   assert.equal((await run({...candidate,crop:"cherry"},local)).data.status,"uncertain");
+});
+
+test("Omni cannot issue treatment for a conflicting or unsupported isolated leaf", async () => {
+  const lettuce = {...vision, scene:"detail", crop:"lettuce", status:"pest", condition:"chewing damage"};
+  for (const input of [{}, {route:"leaf:Tomato",local:"Tomato - Early blight"}, {knownCrop:"tomato"}]) {
+    const result = await run(lettuce,input,advice,"dual-v1");
+    assert.equal(result.calls,2);
+    assert.equal(result.data.status,"uncertain");
+    assert.equal(result.data.advice,undefined);
+  }
+  const exact = await run(vision,{local:"Tomato - Early blight"},advice,"dual-v1");
+  assert.equal(exact.data.leafAgreement,true);
+  assert.equal(exact.data.vision.provider,"nvidia");
 });

@@ -159,23 +159,26 @@ class RecommendationRepositoryImpl(
         if (groqService != null && preferencesDataStore != null) {
             try {
                 val prefs = preferencesDataStore.preferencesFlow.first()
-                val prompt = "Provide 3 short prioritized seasonal agricultural field advisory recommendations for Indian farmers in format Category|Title|Action|Rationale|Safety. Example: Disease|Leaf Spot|Spray Hexaconazole|Moist weather|Wear gloves"
+                val prompt = "Give three short seasonal suggestions for Indian farmers. Use one line each with exactly five fields " +
+                    "Category|Title|Action|Rationale|Safety. No heading, table, numbering, products or chemical doses."
                 val response = groqService.getAgriculturalAdvice(
                     prompt = prompt,
                     language = prefs.selectedLanguage
                 )
                 if (response.text.isNotBlank() && !response.isDemoResponse) {
-                    val lines = response.text.lines().filter { it.contains("|") }
+                    val lines = response.text.lines().filter { line ->
+                        val fields = line.split("|")
+                        fields.size == 5 && fields.none { it.isBlank() } && !line.startsWith("Category|", true)
+                    }
                     val newRecs = lines.mapIndexed { idx, line ->
                         val parts = line.split("|").map { it.trim() }
                         AgriculturalRecommendation(
                             id = "ai_rec_${idx}_${System.currentTimeMillis()}",
-                            category = parts.getOrNull(0) ?: "General",
-                            title = parts.getOrNull(1) ?: "Seasonal Field Advisory",
-                            actionSuggested = parts.getOrNull(2) ?: response.text.take(80),
-                            rationale = parts.getOrNull(3) ?: "Generated via Groq AI advisory engine",
-                            safetyPrecautions = parts.getOrNull(4) ?: "Observe certified label safety guidelines",
-                            confidenceScore = 0.94f
+                            category = parts[0],
+                            title = parts[1],
+                            actionSuggested = parts[2],
+                            rationale = parts[3],
+                            safetyPrecautions = parts[4]
                         )
                     }
                     if (newRecs.isNotEmpty()) {

@@ -147,7 +147,7 @@ data class AgriculturalRecommendation(
     val actionSuggested: String,
     val rationale: String,
     val safetyPrecautions: String,
-    val confidenceScore: Float = 0.88f,
+    val confidenceScore: Float? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

@@ -47,6 +47,9 @@ test("enforces quota before contacting Groq", async () => {
 });
 test("returns successful advisory text", async () => {
   quotaMode = "allow";
-  assert.deepEqual(await (await handler(request(payload))).json(), { answer: "Test response" });
+  const result = await (await handler(request(payload))).json();
+  assert.equal(result.answer, "Test response");
+  assert.equal(result.advisory.provider, "groq");
+  assert.deepEqual(Object.keys(result.advisory).sort(), ["model", "ms", "provider", "tokens"]);
   assert.equal(providerCalls, 1);
 });
