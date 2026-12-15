@@ -82,12 +82,13 @@ test("hourly and profile blocks do not call Groq", async () => {
 
 test("Groq failures refund exactly the reserved ticket and relay Retry-After", async () => {
   for (const stage of ["vision","advice"]) {
+    Deno.env.get = key => key + stage;
     const tickets = [];
     let calls = 0;
     globalThis.fetch = async (url, options) => {
       if (url.includes("/rpc/")) {
         tickets.push(JSON.parse(options.body).ticket);
-        return Response.json(url.includes("/reserve_") ? "reserved" : true);
+        return Response.json(JSON.parse(options.body).refund ? "released" : "reserved");
       }
       if (++calls === 1 && stage === "advice")
         return Response.json({choices:[{message:{content:JSON.stringify(vision)}}]});
@@ -102,6 +103,7 @@ test("Groq failures refund exactly the reserved ticket and relay Retry-After", a
     assert.equal(tickets.length,2);
     assert.ok(tickets[0] && tickets[0] === tickets[1]);
   }
+  Deno.env.get = () => "mock";
 });
 
 test("standing grass crops can be distinct from the produce class",async () => {

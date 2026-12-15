@@ -53,4 +53,25 @@ class AdvisorLanguageTest {
         ui.onNodeWithText("Hindi").performClick()
         ui.onNodeWithText("जवाब अपने आप पढ़कर सुनाएँ").assertIsOff()
     }
+
+    @Test fun voiceOptionsRequireExplicitCloudChoice() {
+        ui.setContent {
+            var state by remember { mutableStateOf(VoiceUiState()) }
+            VoiceAssistantScreen(state, {
+                when (it) {
+                    is VoiceUiEvent.Whisper -> state = state.copy(whisper = it.enabled)
+                    is VoiceUiEvent.HandsFree -> state = state.copy(handsFree = it.enabled)
+                    is VoiceUiEvent.Slow -> state = state.copy(slow = it.enabled)
+                    else -> Unit
+                }
+            }, {}, {})
+        }
+        ui.onNodeWithText("Voice options · Phone").performClick()
+        ui.onNodeWithText("Slower readout").assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithText("Hands-free conversation").assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithText("Allow Whisper this session").performScrollTo().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithText("Done").performClick()
+        ui.onNodeWithText("Voice options · Whisper").assertIsDisplayed()
+        ui.onNodeWithText("End hands-free mode").performClick().assertDoesNotExist()
+    }
 }

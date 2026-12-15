@@ -36,6 +36,10 @@ function modelFor(p: Provider, vision: boolean) {
 
 class Unavailable extends Error {}
 
+// Per warm worker and model. Avoid adding latency and load while a provider
+// has explicitly asked us to back off. Never expand the user's daily budget.
+const cooldown = new Map<string,number>();
+
 export async function complete(order: Provider[], { prompt, system, jpeg }: Options) {
   const stage = jpeg ? "vision" : system ? "chat" : "advice";
   const limit = jpeg ? 1300 : system ? 900 : 1500;
@@ -49,6 +53,11 @@ export async function complete(order: Provider[], { prompt, system, jpeg }: Opti
   for (const [i, provider] of order.entries()) {
     const nvidia = provider === "nvidia";
     const model = modelFor(provider, !!jpeg);
+    const remaining = (cooldown.get(provider + model) ?? 0) - Date.now();
+    if (remaining > 0) {
+      if (i + 1 < order.length) continue;
+      throw new ProviderLimit(remaining / 1000, stage);
+    }
     const endpoint = nvidia ? "https://integrate.api.nvidia.com/v1/chat/completions" :
       "https://api.groq.com/openai/v1/chat/completions";
     const started = Date.now();
@@ -68,7 +77,9 @@ export async function complete(order: Provider[], { prompt, system, jpeg }: Opti
         await response.body?.cancel();
         if (response.status === 429) {
           const seconds = Number(response.headers.get("retry-after"));
-          throw new ProviderLimit(Number.isFinite(seconds) && seconds > 0 ? seconds : 60, stage);
+          const delay = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds,3600) : 60;
+          cooldown.set(provider + model, Date.now() + delay * 1000);
+          throw new ProviderLimit(delay, stage);
         }
         if ([401, 404, 408, 410, 413].includes(response.status) || response.status >= 500)
           throw new Unavailable(String(response.status));

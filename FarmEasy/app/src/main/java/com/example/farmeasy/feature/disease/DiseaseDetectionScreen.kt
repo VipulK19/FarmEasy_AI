@@ -275,9 +275,9 @@ fun DiseaseDetectionScreen(
             if (uiState.retrySeconds > 0) {
                 val delay = "%d:%02d".format(uiState.retrySeconds / 60, uiState.retrySeconds % 60)
                 val message = if (uiState.accountLimit) {
-                    t("You’ve used this hour’s 20 scans and chat requests. Try again in $delay.",
-                        "इस घंटे की 20 जाँच और चैट की सीमा पूरी हुई। $delay बाद फिर प्रयास करें।",
-                        "या तासातील 20 तपासण्या आणि चॅटची मर्यादा संपली. $delay नंतर पुन्हा प्रयत्न करा.")
+                    t("Scan or daily AI limit reached. Try again in $delay.",
+                        "जाँच या दैनिक एआई सीमा पूरी हुई। $delay बाद फिर प्रयास करें।",
+                        "तपासणीची किंवा दिवसाची एआय मर्यादा संपली. $delay नंतर पुन्हा प्रयत्न करा.")
                 } else {
                     t("The AI service is busy. Keep this photo and try again in $delay.",
                         "AI सेवा व्यस्त है। इसी फोटो से $delay बाद फिर प्रयास करें।",

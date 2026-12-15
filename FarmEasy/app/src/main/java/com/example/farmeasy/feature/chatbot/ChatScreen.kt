@@ -112,9 +112,9 @@ fun ChatScreen(
                         com.example.farmeasy.ui.components.LanguageChoices(uiState.selectedLanguage) {
                             onEvent(ChatUiEvent.LanguageSelected(it))
                         }
-                        Text(t("Sending shares your question with NVIDIA or Groq. Leave out personal details.",
-                            "सवाल NVIDIA या Groq को भेजा जाता है। निजी जानकारी न लिखें।",
-                            "प्रश्न NVIDIA किंवा Groq कडे पाठवला जातो. वैयक्तिक माहिती लिहू नका."),
+                        Text(t("NVIDIA or Groq receives your question and recent chat context. Omit personal details.",
+                            "सवाल और पिछला संवाद NVIDIA या Groq को भेजे जाते हैं। निजी जानकारी न लिखें।",
+                            "प्रश्न व मागील संवाद NVIDIA किंवा Groq कडे पाठवला जातो. वैयक्तिक माहिती लिहू नका."),
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }

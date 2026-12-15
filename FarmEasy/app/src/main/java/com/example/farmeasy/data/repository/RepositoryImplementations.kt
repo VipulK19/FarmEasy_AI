@@ -162,7 +162,7 @@ class RecommendationRepositoryImpl(
                 val prompt = "Give three short seasonal suggestions for Indian farmers. Use one line each with exactly five fields " +
                     "Category|Title|Action|Rationale|Safety. No heading, table, numbering, products or chemical doses."
                 val response = groqService.getAgriculturalAdvice(
-                    prompt = prompt,
+                    prompt = prompt, feature = "recommendations",
                     language = prefs.selectedLanguage
                 )
                 if (response.text.isNotBlank() && !response.isDemoResponse) {
@@ -348,7 +348,9 @@ class ChatRepositoryImpl(
 
     override fun getMessages(): Flow<List<ChatMessage>> = chatDao.messagesFlow
 
-    override suspend fun sendMessage(prompt: String, language: String): Result<ChatMessage> {
+    override suspend fun transcribe(pcm: ByteArray) = groqService.transcribe(pcm).let { it.text to it.language }
+
+    override suspend fun sendMessage(prompt: String, language: String, voice: Boolean, context: String): Result<ChatMessage> {
         val userMsg = ChatMessage(
             sender = MessageSender.USER,
             text = prompt,
@@ -357,12 +359,13 @@ class ChatRepositoryImpl(
         )
         return try {
             chatDao.insert(userMsg)
-            val instructions = "Answer in simple $language for a farmer listening on a phone. " +
+            val previous = if (context.isBlank()) "" else "Previous exchange for context only: ${context.take(1100)}\n"
+            val instructions = previous + "Answer in simple $language for a farmer listening on a phone. " +
                 "Use plain text, no Markdown or tables. Start with the main answer. " +
                 "Keep it under 100 words unless more detail is requested.\nQuestion: "
             val response = groqService.getAgriculturalAdvice(
                 if (instructions.length + prompt.length <= 3000) instructions + prompt else prompt,
-                language
+                language, if (voice) "voice" else "chat"
             )
             chatDao.insert(response)
             Result.success(response)
@@ -375,6 +378,7 @@ class ChatRepositoryImpl(
     }
 
     override suspend fun clearChat(): Result<Unit> {
+        groqService.clearCache()
         chatDao.clear()
         return Result.success(Unit)
     }

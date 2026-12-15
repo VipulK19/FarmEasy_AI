@@ -303,7 +303,8 @@ open class FakeDiseaseRepository : com.example.farmeasy.domain.repository.Diseas
 
 open class FakeChatRepository : com.example.farmeasy.domain.repository.ChatRepository {
     override fun getMessages(): Flow<List<ChatMessage>> = flowOf(emptyList())
-    override suspend fun sendMessage(prompt: String, language: String): Result<ChatMessage> {
+    override suspend fun transcribe(pcm: ByteArray) = "test" to "english"
+    override suspend fun sendMessage(prompt: String, language: String, voice: Boolean, context: String): Result<ChatMessage> {
         return Result.success(ChatMessage(sender = MessageSender.ASSISTANT, text = "Reply", language = language))
     }
     override suspend fun clearChat(): Result<Unit> = Result.success(Unit)

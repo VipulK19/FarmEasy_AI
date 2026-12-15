@@ -82,7 +82,7 @@ class CropReportService(
                 429 -> {
                     val code = runCatching { response.body<JsonObject>()["error"]?.jsonPrimitive?.content }.getOrNull()
                     val seconds = response.headers["Retry-After"]?.toIntOrNull()?.coerceIn(1, 86400) ?: 60
-                    throw CropRateLimit(code == "account_hourly", seconds)
+                    throw CropRateLimit(code == "account_hourly" || code == "account_daily", seconds)
                 }
                 200 -> Unit
                 else -> error("provider")

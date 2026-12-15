@@ -27,16 +27,17 @@ test("legacy clients and rollback never share inputs with a new provider", () =>
 
 test("app quota prevents all provider calls", async () => {
   let calls = 0;
-  globalThis.fetch = async () => { calls++; return Response.json(false); };
+  globalThis.fetch = async () => { calls++; return Response.json("hourly"); };
   assert.equal((await handler(request("dual-v1"))).status, 429);
   assert.equal(calls,1);
 });
 
 test("one quota charge for a rate limited primary and successful backup", async () => {
   const calls = [];
+  env.NVIDIA_TEXT_MODEL = "nvidia/nemotron-3-ultra-testing";
   globalThis.fetch = async (url, options) => {
     calls.push([new URL(url).host, options.headers.Authorization]);
-    if (url.includes("/rpc/")) return Response.json(true);
+    if (url.includes("/rpc/")) return Response.json("reserved");
     const input = JSON.parse(options.body);
     assert.match(input.messages[0].content,/Marathi/);
     if (url.includes("nvidia")) {
@@ -47,6 +48,7 @@ test("one quota charge for a rate limited primary and successful backup", async 
   };
   const result = await (await handler(request("dual-v1"))).json();
   assert.equal(result.advisory.provider,"groq");
+  delete env.NVIDIA_TEXT_MODEL;
   assert.deepEqual(calls,[["example.org","Bearer user"],["integrate.api.nvidia.com","Bearer nim"],["api.groq.com","Bearer groq"]]);
 });
 

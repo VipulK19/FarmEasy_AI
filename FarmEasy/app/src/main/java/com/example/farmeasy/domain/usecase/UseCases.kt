@@ -127,12 +127,13 @@ class GetWeatherUseCase(private val repository: WeatherRepository) {
 class SendChatMessageUseCase(private val repository: ChatRepository) {
     fun getMessages(): Flow<List<ChatMessage>> = repository.getMessages()
 
-    suspend fun send(prompt: String, language: String): Result<ChatMessage> {
+    suspend fun transcribe(pcm: ByteArray) = repository.transcribe(pcm)
+    suspend fun send(prompt: String, language: String, voice: Boolean = false, context: String = ""): Result<ChatMessage> {
         val trimmed = prompt.trim()
         if (trimmed.isBlank()) {
             return Result.failure(IllegalArgumentException("Message cannot be empty."))
         }
-        return repository.sendMessage(trimmed, language)
+        return repository.sendMessage(trimmed, language, voice, context)
     }
 
     suspend fun clear(): Result<Unit> = repository.clearChat()

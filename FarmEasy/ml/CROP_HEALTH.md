@@ -65,7 +65,7 @@ node supabase/functions/crop-report/test.mjs
 
 The Node 24 tests mock network responses. For optional live testing, use a signed-in test user's short-lived FARMEASY_USER_JWT, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the environment and pass `--cloud N` to evaluate up to N public fixtures. This uses quota, transmits the images, and caches local JSON. Cached results may span versions. Use a clean evaluation directory for separate trials. No access credentials belong in the repository.
 
-For a fresh backend, apply the existing profile and advisory quota migrations before `20261213155755_private_crop_reports.sql` and `20261213162049_crop_rate_limits.sql`. Deploy `crop-report` with JWT verification enabled and the existing server-side GROQ_API_KEY. The function defaults to qwen/qwen3.8-27b for images and openai/gpt-oss-120b for text. GROQ_VISION_MODEL and GROQ_MODEL override them. The chatbot and reports share the current 20 requests per account per hour quota, and provider limits also apply. No service role key is used by Android.
+For a fresh backend, apply all migrations through 20261215065013_feature_ai_budget.sql. Deploy the authenticated functions with the shared dependencies and provider secrets in the [deployment guide](../../DEPLOYMENT_GUIDE.md). Each account can check 30 photos per UTC hour subject to the combined 120 AI operations per India calendar day and provider capacity. No service role key is used by Android.
 
 ## Repeated requests and cooldowns
 

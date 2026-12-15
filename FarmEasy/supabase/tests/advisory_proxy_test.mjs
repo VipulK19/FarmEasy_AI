@@ -11,9 +11,9 @@ globalThis.Deno = {
   serve: (callback) => { handler = callback; }
 };
 globalThis.fetch = async (url) => {
-  if (url.includes("consume_advisory_quota")) {
+  if (url.includes("farmeasy_ai_budget")) {
     if (quotaMode === "unauthorized") return new Response("", { status: 401 });
-    return Response.json(quotaMode === "allow");
+    return Response.json(quotaMode === "allow" ? "reserved" : "hourly");
   }
   providerCalls++;
   return Response.json({ choices: [{ message: { content: "Test response" } }] });

@@ -72,7 +72,8 @@ interface WeatherRepository {
 
 interface ChatRepository {
     fun getMessages(): Flow<List<ChatMessage>>
-    suspend fun sendMessage(prompt: String, language: String): Result<ChatMessage>
+    suspend fun transcribe(pcm: ByteArray): Pair<String, String>
+    suspend fun sendMessage(prompt: String, language: String, voice: Boolean = false, context: String = ""): Result<ChatMessage>
     suspend fun clearChat(): Result<Unit>
 }
 

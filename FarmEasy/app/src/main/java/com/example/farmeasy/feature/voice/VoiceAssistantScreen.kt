@@ -39,7 +39,47 @@ fun VoiceAssistantScreen(
 ) {
     val t = remember(uiState.selectedLanguage) { com.example.farmeasy.ui.components.AdvisorText(uiState.selectedLanguage) }
     val currentEvent by rememberUpdatedState(onEvent)
-    DisposableEffect(Unit) { onDispose { currentEvent(VoiceUiEvent.Leave) } }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) currentEvent(VoiceUiEvent.Leave)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); currentEvent(VoiceUiEvent.Leave) }
+    }
+    var options by remember { mutableStateOf(false) }
+    if (options) {
+        AlertDialog(
+            onDismissRequest = { options = false },
+            title = { Text(t("Voice options", "आवाज़ के विकल्प", "आवाजाचे पर्याय")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Option(t("Detect reply language", "जवाब की भाषा पहचानें", "उत्तराची भाषा ओळखा"), uiState.autoLanguage) {
+                        onEvent(VoiceUiEvent.AutoLanguage(it))
+                    }
+                    Text(t("Select the language you speak above the mic. Detection uses recognized words.",
+                        "माइक के ऊपर बोलने की भाषा चुनें। जवाब की भाषा शब्दों से पहचानी जाती है।",
+                        "माइकच्या वर बोलण्याची भाषा निवडा. उत्तराची भाषा शब्दांवरून ओळखली जाते."), style = MaterialTheme.typography.bodySmall)
+                    Option(t("Slower readout", "धीरे पढ़ें", "हळू वाचा"), uiState.slow) { onEvent(VoiceUiEvent.Slow(it)) }
+                    HorizontalDivider()
+                    Option(t("Hands-free conversation", "बिना छुए बातचीत", "हात न लावता संवाद"), uiState.handsFree) {
+                        onEvent(VoiceUiEvent.HandsFree(it))
+                    }
+                    Text(t("Tap the mic once. It listens again after each reply, up to five turns. Say “stop” to finish.",
+                        "एक बार माइक दबाएँ। हर जवाब के बाद फिर सुनेगा, अधिकतम पाँच बार। बंद करने के लिए “रुको” बोलें।",
+                        "एकदा माइक दाबा. प्रत्येक उत्तरानंतर पुन्हा ऐकेल, जास्तीत जास्त पाच वेळा. थांबण्यासाठी “थांबा” म्हणा."), style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider()
+                    Text(t("Phone recognition keeps audio on this device. Whisper sends each recording (up to 15 seconds) through Supabase to Groq for transcription. This includes hands-free turns. FarmEasy does not save the audio.",
+                        "फोन पर आवाज़ यहीं रहती है। Whisper हर रिकॉर्डिंग (१५ सेकंड तक) Supabase से Groq को लिखने के लिए भेजता है, बिना छुए बातचीत में भी। FarmEasy आवाज़ सेव नहीं करता।",
+                        "फोनवर आवाज इथेच राहतो. Whisper प्रत्येक ध्वनिमुद्रण (१५ सेकंदांपर्यंत) Supabase मार्फत Groq कडे मजकुरासाठी पाठवते. हे हात न लावता संवादासाठीही लागू आहे. FarmEasy आवाज साठवत नाही."), style = MaterialTheme.typography.bodySmall)
+                    Option(t("Allow Whisper this session", "इस बार Whisper की अनुमति दें", "या वेळी Whisper ला परवानगी द्या"), uiState.whisper) {
+                        onEvent(VoiceUiEvent.Whisper(it))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { options = false }) { Text(t("Done", "ठीक है", "झाले")) } }
+        )
+    }
     LaunchedEffect(uiState.destination) {
         uiState.destination?.let {
             onEvent(VoiceUiEvent.Navigated)
@@ -93,7 +133,8 @@ fun VoiceAssistantScreen(
             )
             Spacer(Modifier.height(12.dp))
             FarmEasyCard {
-                Text(t("Language for speaking and replies", "बोलने और जवाब की भाषा", "बोलण्याची आणि उत्तराची भाषा"),
+                Text(if (uiState.autoLanguage) t("Speaking language • Auto reply", "बोलने की भाषा • जवाब अपने आप", "बोलण्याची भाषा • उत्तर आपोआप")
+                    else t("Language for speaking and replies", "बोलने और जवाब की भाषा", "बोलण्याची आणि उत्तराची भाषा"),
                     style = MaterialTheme.typography.titleSmall)
                 com.example.farmeasy.ui.components.LanguageChoices(
                     uiState.selectedLanguage, enabled = !uiState.isListening && !uiState.isProcessing
@@ -111,16 +152,25 @@ fun VoiceAssistantScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-            Text(t("NVIDIA or Groq receives the text of your farming question.",
-                "आपका सवाल लिखित रूप में NVIDIA या Groq को भेजा जाता है।",
-                "तुमचा प्रश्न मजकूर स्वरूपात NVIDIA किंवा Groq कडे पाठवला जातो."),
+            TextButton(enabled = !uiState.isListening && !uiState.isProcessing && !uiState.isSpeaking,
+                onClick = { onEvent(VoiceUiEvent.OptionsOpened); options = true }) {
+                Icon(Icons.Default.Settings, null)
+                Spacer(Modifier.width(6.dp))
+                Text(t("Voice options", "आवाज़ के विकल्प", "आवाजाचे पर्याय") + " · " +
+                    if (uiState.whisper) "Whisper" else t("Phone", "फोन", "फोन"))
+            }
+            if (uiState.handsFree) OutlinedButton(onClick = { onEvent(VoiceUiEvent.HandsFree(false)) }) {
+                Text(t("End hands-free mode", "बातचीत बंद करें", "संवाद थांबवा"))
+            }
+            Text(t("NVIDIA or Groq receives your question and recent voice context.",
+                "आपका सवाल और पिछला संवाद लिखित रूप में NVIDIA या Groq को भेजा जाता है।",
+                "तुमचा प्रश्न व मागील संवाद मजकूर स्वरूपात NVIDIA किंवा Groq कडे पाठवला जातो."),
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
 
             // Animated Mic Button
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(160.dp)
+                modifier = Modifier.size(140.dp)
             ) {
                 if (uiState.isListening) {
                     Box(
@@ -169,7 +219,17 @@ fun VoiceAssistantScreen(
                 color = if (uiState.isListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            if (uiState.isSpeaking || uiState.paused) {
+                Row {
+                    TextButton(onClick = { onEvent(if (uiState.paused) VoiceUiEvent.Resume else VoiceUiEvent.Pause) }) {
+                        Text(if (uiState.paused) t("Resume","जारी रखें","पुढे वाचा") else t("Pause","रोकें","थांबवा"))
+                    }
+                    TextButton(onClick = { onEvent(VoiceUiEvent.StopTts) }) {
+                        Text(t("Stop", "बंद करें", "बंद करा"))
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
 
             uiState.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             // Transcription & Reply Card
@@ -199,11 +259,12 @@ fun VoiceAssistantScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         TextButton(
                             onClick = { onEvent(if (uiState.isSpeaking) VoiceUiEvent.StopTts else VoiceUiEvent.Replay) },
-                            enabled = !uiState.isListening,
+                            enabled = !uiState.isListening && !uiState.isProcessing,
                             modifier = Modifier.align(Alignment.End)
                         ) {
                             Text(if (uiState.isSpeaking) t("Stop reading", "रोकें", "थांबवा") else t("Read aloud", "सुनें", "ऐका"))
                         }
+                        Text(uiState.replyLanguage, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Text(uiState.assistantReply, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -211,5 +272,14 @@ fun VoiceAssistantScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun Option(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(checked, role = Role.Switch, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = 8.dp))
+        Switch(checked, onCheckedChange = null)
     }
 }
