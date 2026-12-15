@@ -11,6 +11,21 @@ import org.junit.Test
 class AdvisorLanguageTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun missingInputPackOffersExplicitChoices() {
+        var state by mutableStateOf(VoiceUiState(selectedLanguage = "Hindi", offerWhisper = true, downloadCode = "hi-IN"))
+        var event: VoiceUiEvent? = null
+        ui.setContent { VoiceAssistantScreen(state, { event = it }, {}, {}) }
+        ui.onNodeWithText("ऑफलाइन भाषा डाउनलोड करें").performClick()
+        ui.runOnIdle {
+            check(event == VoiceUiEvent.DownloadPack)
+            state = state.copy(selectedLanguage = "Marathi", downloadCode = null)
+        }
+        ui.onNodeWithText("ऑफलाइन भाषा डाउनलोड करा").assertDoesNotExist()
+        ui.onNodeWithText("आता बोला").assertIsDisplayed()
+        ui.onNodeWithText("रद्द करा").performClick()
+        ui.runOnIdle { check(event == VoiceUiEvent.DismissError) }
+    }
+
     @Test fun suggestionMatchesCurrentLanguage() {
         var sent = ""
         ui.setContent {

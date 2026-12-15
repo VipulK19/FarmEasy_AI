@@ -2,12 +2,21 @@ package com.example.farmeasy
 
 import com.example.farmeasy.feature.voice.*
 import com.example.farmeasy.navigation.Screen
+import com.example.farmeasy.core.common.offlineLocale
 import com.example.farmeasy.data.remote.groq.AnswerCache
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceOptimizationTest {
+    @Test fun chooseInstalledInputPackWithoutChangingLanguages() {
+        val packs = listOf("en-US")
+        assertEquals("en-US", offlineLocale("en-IN", packs))
+        assertEquals("en-IN", offlineLocale("en-IN", packs + "en_IN"))
+        assertNull(offlineLocale("hi-IN", packs))
+        assertNull(offlineLocale("mr-IN", packs + "hi-IN"))
+    }
+
     @Test fun speechLanguageAndRoutes() {
         val mr = "माझ्या गावात उद्या पाऊस पडेल का?"
         assertEquals("Marathi", detectedLanguage(mr, null, "English"))

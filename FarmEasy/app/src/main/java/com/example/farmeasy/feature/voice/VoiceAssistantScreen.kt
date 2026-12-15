@@ -94,6 +94,35 @@ fun VoiceAssistantScreen(
         } else onEvent(VoiceUiEvent.PermissionDenied)
     }
 
+    if (uiState.offerWhisper) {
+        val dismiss = { onEvent(VoiceUiEvent.DismissError) }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(t("Use online voice input?", "ऑनलाइन बोलकर पूछें?", "ऑनलाइन बोलून विचारायचे?")) },
+            text = {
+                Text(t("Your phone can’t hear this language offline. Tap Speak now and repeat your question. For this session, each recording (up to 15 seconds) goes through Supabase to Groq Whisper. FarmEasy does not save audio.",
+                    "फ़ोन इस भाषा को ऑफलाइन नहीं समझ पा रहा है। अभी बोलें दबाकर सवाल दोहराएँ। इस बार हर रिकॉर्डिंग (१५ सेकंड तक) Supabase के ज़रिए Groq Whisper को भेजी जाएगी। FarmEasy आवाज़ सेव नहीं करता।",
+                    "फोनला ही भाषा ऑफलाइन समजत नाही. आता बोला दाबून प्रश्न पुन्हा विचारा. या सत्रातील प्रत्येक ध्वनिमुद्रण (१५ सेकंदांपर्यंत) Supabase मार्फत Groq Whisper कडे पाठवले जाईल. FarmEasy आवाज साठवत नाही."))
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onEvent(VoiceUiEvent.Whisper(true))
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }) { Text(t("Speak now", "अभी बोलें", "आता बोला")) }
+            },
+            dismissButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (uiState.downloadCode != null) {
+                        TextButton(onClick = { onEvent(VoiceUiEvent.DownloadPack) }) {
+                            Text(t("Download offline language", "ऑफलाइन भाषा डाउनलोड करें", "ऑफलाइन भाषा डाउनलोड करा"))
+                        }
+                    }
+                    TextButton(onClick = dismiss) { Text(t("Cancel", "रद्द करें", "रद्द करा")) }
+                }
+            }
+        )
+    }
+
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 1f,

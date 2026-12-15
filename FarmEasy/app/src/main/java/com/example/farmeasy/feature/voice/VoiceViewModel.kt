@@ -27,6 +27,8 @@ data class VoiceUiState(
     val isSpeaking: Boolean = false,
     val handsFree: Boolean = false,
     val whisper: Boolean = false,
+    val offerWhisper: Boolean = false,
+    val downloadCode: String? = null,
     val autoLanguage: Boolean = true,
     val slow: Boolean = false,
     val paused: Boolean = false,
@@ -40,6 +42,7 @@ sealed interface VoiceUiEvent {
     data class Whisper(val enabled: Boolean) : VoiceUiEvent
     data class AutoLanguage(val enabled: Boolean) : VoiceUiEvent
     data class Slow(val enabled: Boolean) : VoiceUiEvent
+    object DownloadPack : VoiceUiEvent
     object OptionsOpened : VoiceUiEvent
     object Pause : VoiceUiEvent
     object Resume : VoiceUiEvent
@@ -92,19 +95,26 @@ class VoiceViewModel(
                 viewModelScope.launch { preferencesRepository.updateVoiceEnabled(event.enabled) }
             }
             is VoiceUiEvent.Whisper -> if (!_uiState.value.isListening && !_uiState.value.isProcessing)
-                _uiState.update { it.copy(whisper = event.enabled) }
+                _uiState.update { it.copy(whisper = event.enabled, offerWhisper = false, downloadCode = null) }
             is VoiceUiEvent.AutoLanguage -> _uiState.update { it.copy(autoLanguage = event.enabled) }
             is VoiceUiEvent.Slow -> _uiState.update { it.copy(slow = event.enabled) }
             is VoiceUiEvent.HandsFree -> {
                 if (!event.enabled) stopSession()
                 _uiState.update { it.copy(handsFree = event.enabled) }
             }
+            VoiceUiEvent.DownloadPack -> {
+                val code = _uiState.value.downloadCode ?: return
+                val sent = audioSpeechManager.requestOfflinePack(code)
+                _uiState.update { it.copy(offerWhisper = false, downloadCode = null, errorMessage =
+                    if (sent) "Download requested. Check phone notifications, then try the mic again."
+                    else "Download unavailable. Choose Whisper in Voice options.") }
+            }
             VoiceUiEvent.OptionsOpened -> nextTurn?.cancel()
             VoiceUiEvent.Navigated -> _uiState.update { it.copy(destination = null) }
             VoiceUiEvent.Leave -> {
                 stopSession()
                 lastReplyAt = 0L
-                _uiState.update { it.copy(whisper = false) }
+                _uiState.update { it.copy(whisper = false, offerWhisper = false, downloadCode = null) }
             }
             VoiceUiEvent.PermissionDenied -> fail("Allow microphone access in FarmEasy settings.")
             VoiceUiEvent.Replay -> readReply()
@@ -122,7 +132,7 @@ class VoiceViewModel(
             VoiceUiEvent.StopListening -> capture?.finish() ?: audioSpeechManager.stopListening()
             is VoiceUiEvent.SpokenResultReceived -> processSpokenQuery(event.text)
             VoiceUiEvent.StopTts -> stopSession()
-            VoiceUiEvent.DismissError -> _uiState.update { it.copy(errorMessage = null) }
+            VoiceUiEvent.DismissError -> _uiState.update { it.copy(errorMessage = null, offerWhisper = false, downloadCode = null) }
         }
     }
 
@@ -174,7 +184,10 @@ class VoiceViewModel(
             "Marathi" -> "mr-IN"
             else -> "en-IN"
         }
-        audioSpeechManager.startListening(code, state.autoLanguage, ::fail, ::processSpokenQuery)
+        audioSpeechManager.startListening(code, state.autoLanguage, ::fail, { downloadable ->
+            stopSession()
+            _uiState.update { it.copy(offerWhisper = true, downloadCode = code.takeIf { downloadable }) }
+        }, ::processSpokenQuery)
     }
 
     private fun processSpokenQuery(text: String, hint: String? = null) {

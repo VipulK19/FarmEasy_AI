@@ -16,6 +16,13 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.UtteranceProgressListener
 
+internal fun offlineLocale(requested: String, installed: List<String>): String? {
+    val tags = installed.map { it.replace('_', '-') }
+    return tags.firstOrNull { it.equals(requested, true) }
+        ?: tags.firstOrNull { it.equals("en-US", true) && requested == "en-IN" }
+        ?: tags.firstOrNull { it.substringBefore('-').equals(requested.substringBefore('-'), true) }
+}
+
 class AudioSpeechManager(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
@@ -112,10 +119,29 @@ class AudioSpeechManager(private val context: Context) {
         engine?.stop()
     }
 
-    fun startListening(languageCode: String, auto: Boolean, onError: (String) -> Unit, onResult: (String, String?) -> Unit) {
+    private fun speechIntent(code: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, code)
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+    }
+
+    fun requestOfflinePack(code: String): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        return runCatching {
+            val service = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            try {
+                service.triggerModelDownload(speechIntent(code))
+            } finally {
+                main.postDelayed({ service.destroy() }, 10000)
+            }
+        }.isSuccess
+    }
+
+    fun startListening(languageCode: String, auto: Boolean, onError: (String) -> Unit,
+                       unavailable: (Boolean) -> Unit, onResult: (String, String?) -> Unit) {
         cancelListening()
         if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-            onError("Offline recognition is unavailable. Install phone speech languages or enable Whisper in Voice options.")
+            unavailable(false)
             return
         }
         try {
@@ -140,11 +166,19 @@ class AudioSpeechManager(private val context: Context) {
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
                 override fun onError(error: Int) {
-                    if (finish()) failure(when (error) {
+                    if (!finish()) return
+                    if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                        error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                        if (languageCode == "en-IN") {
+                            startListening("en-US", false, failure, unavailable, onResult)
+                        } else unavailable(Build.VERSION.SDK_INT >= 33 &&
+                            error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+                        return
+                    }
+                    failure(when (error) {
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Allow microphone access in FarmEasy settings."
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Check your internet connection and speak again."
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I didn’t catch that. Tap the microphone and try again."
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Install the selected speech language or choose another one."
                         else -> "Speech recognition failed. Tap the microphone to retry."
                     })
                 }
@@ -160,21 +194,50 @@ class AudioSpeechManager(private val context: Context) {
                     if (words == null) failure("No speech detected. Please try again.") else onResult(words.trim(), detected)
                 }
             })
-            current.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCode)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                if (auto && Build.VERSION.SDK_INT >= 34) {
-                    val languages = arrayListOf("en-IN","hi-IN","mr-IN")
-                    putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
-                    putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, languages)
-                    putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
-                    putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, languages)
+            fun listen(code: String) {
+                if (recognizer !== current) return
+                try {
+                    current.startListening(speechIntent(code).apply {
+                        if (auto && Build.VERSION.SDK_INT >= 34) {
+                            val languages = arrayListOf("en-IN","hi-IN","mr-IN")
+                            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, languages)
+                            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, languages)
+                        }
+                    })
+                } catch (_: Exception) {
+                    if (finish()) unavailable(false)
                 }
-            })
+            }
+            if (Build.VERSION.SDK_INT < 33) {
+                listen(languageCode)
+                return
+            }
+            // Speech input packs and read-aloud voices are independent. A missing
+            // support callback must never leave the microphone stuck on screen.
+            var resolved = false
+            fun resolve(info: android.speech.RecognitionSupport?) {
+                if (resolved || recognizer !== current) return
+                resolved = true
+                val installed = info?.installedOnDeviceLanguages.orEmpty()
+                val best = offlineLocale(languageCode, installed)
+                if (best != null) listen(best)
+                else if (info == null || (installed.isEmpty() && info.supportedOnDeviceLanguages.isEmpty()))
+                    listen(languageCode)
+                else if (finish()) unavailable(info.supportedOnDeviceLanguages.any { it.equals(languageCode, true) })
+            }
+            main.postDelayed({ resolve(null) }, 1500)
+            try {
+                current.checkRecognitionSupport(speechIntent(languageCode), context.mainExecutor,
+                    object : android.speech.RecognitionSupportCallback {
+                        override fun onSupportResult(result: android.speech.RecognitionSupport) = resolve(result)
+                        override fun onError(error: Int) = resolve(null)
+                    })
+            } catch (_: Exception) { resolve(null) }
         } catch (_: Exception) {
             cancelListening()
-            onError("Could not start speech recognition. Check microphone access.")
+            unavailable(false)
         }
     }
 
