@@ -55,14 +55,7 @@ interface DealerRepository {
 }
 
 interface MarketplaceRepository {
-    fun getProducts(category: String? = null): Flow<List<MarketplaceProduct>>
-    fun getCart(): Flow<List<CartItem>>
-    suspend fun addToCart(product: MarketplaceProduct, quantity: Int = 1)
-    suspend fun updateQuantity(productId: String, quantity: Int)
-    suspend fun removeFromCart(productId: String)
-    suspend fun clearCart()
-    fun getOrders(): Flow<List<Order>>
-    suspend fun placeOrder(deliveryAddress: String): Result<Order>
+    suspend fun request(data: kotlinx.serialization.json.JsonObject, image: ByteArray? = null): kotlinx.serialization.json.JsonObject
 }
 
 interface WeatherRepository {

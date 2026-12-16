@@ -22,7 +22,7 @@
 - **Government Schemes & Subsidies:** Database of verified government initiatives (PM-KISAN, PMFBY, SMAM, PMKSY) with eligibility rules, required document checklists, and official portal links.
 - **Agricultural Loans & Credit:** Kisan Credit Card (KCC) interest subvention schemes and machinery financing.
 - **Agri Dealer Locator:** Certified fertilizer, seed, and equipment dealer directory with Haversine distance calculations and OpenStreetMap geo-navigation.
-- **Kisan Marketplace:** Development catalog and cart. Online checkout is disabled pending verified seller fulfillment and payment processing.
+- **Kisan Marketplace** uses a Supabase catalog, seller inventory and order tracking. See [test store setup](../MARKETPLACE_SETUP.md) for Razorpay, deployment and release gates.
 - **Weather & Spray Window Advisory:** Live Open-Meteo integration providing 7-day forecasts and agrochemical spray window evaluations (wind speed and precipitation checks).
 - **Hands-Free Voice Assistant:** Interactive speech-to-text (STT) and text-to-speech (TTS) voice interaction in regional languages.
 

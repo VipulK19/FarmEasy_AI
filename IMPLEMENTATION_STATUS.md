@@ -12,7 +12,7 @@
 | Disease detection | In Progress | Bundled on-device pipeline. Cloud history and authorized image storage remain. |
 | Soil/recommendations | In Progress | Local engine; source verification and DB integration remain. |
 | Schemes, loans and dealers | Not Started | Verified catalog ingestion, administration and regional filters remain. |
-| Marketplace and payments | In Progress | Simulated checkout disabled. Real catalog, inventory, seller fulfillment and payment processing remain. |
+| Marketplace and payments | Test mode | Supabase store, inventory, returns and Razorpay integration implemented. Merchant credentials, genuine sandbox transactions and a seller pilot remain. See [setup](MARKETPLACE_SETUP.md). |
 | Voice and UI localization | In Progress | Existing speech integration; translated UI and device verification remain. |
 | Notifications and market prices | Not Started | Verified market data, scheduled reminders and push integration remain. |
 | Administration and offline sync | Not Started | Server roles, account deletion, outbox, retries and conflict resolution remain. |

@@ -212,23 +212,7 @@ fun FarmEasyNavGraph(
                     // Marketplace
                     composable(Screen.Marketplace.route) {
                         val viewModel: MarketplaceViewModel = viewModel(factory = factory)
-                        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        MarketplaceScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onNavigateBack = { navController.popBackStack() },
-                            onNavigateToCart = { navController.navigate(Screen.Cart.route) }
-                        )
-                    }
-
-                    composable(Screen.Cart.route) {
-                        val viewModel: MarketplaceViewModel = viewModel(factory = factory)
-                        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        CartScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onNavigateBack = { navController.popBackStack() }
-                        )
+                        MarketplaceScreen(viewModel) { navController.popBackStack() }
                     }
 
                     // Weather

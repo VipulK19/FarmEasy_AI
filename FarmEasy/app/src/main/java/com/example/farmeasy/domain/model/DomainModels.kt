@@ -204,44 +204,6 @@ data class Dealer(
 )
 
 /**
- * Marketplace product
- */
-data class MarketplaceProduct(
-    val id: String,
-    val name: String,
-    val category: String, // Seeds, Fertilizers, Bio-Pesticides, Tools, Irrigation
-    val brand: String,
-    val price: Double,
-    val unit: String, // 50kg bag, 1L bottle, Pack
-    val description: String,
-    val inStock: Boolean = true,
-    val rating: Float = 4.6f
-)
-
-/**
- * Cart item
- */
-data class CartItem(
-    val product: MarketplaceProduct,
-    val quantity: Int = 1
-) {
-    val subtotal: Double
-        get() = product.price * quantity
-}
-
-/**
- * Order details
- */
-data class Order(
-    val id: String = UUID.randomUUID().toString(),
-    val items: List<CartItem>,
-    val totalAmount: Double,
-    val status: String = "Confirmed",
-    val deliveryAddress: String,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
-/**
  * Weather forecast items
  */
 data class ForecastItem(

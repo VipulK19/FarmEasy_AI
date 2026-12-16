@@ -297,66 +297,6 @@ class SoilDao(private val dbHelper: FarmEasyDatabaseHelper) {
     }
 }
 
-class CartDao(private val dbHelper: FarmEasyDatabaseHelper) {
-    private val _cartFlow = MutableStateFlow<List<CartItem>>(emptyList())
-    val cartFlow: Flow<List<CartItem>> = _cartFlow.onStart { refresh() }
-
-    suspend fun refresh() = withContext(Dispatchers.IO) {
-        val list = mutableListOf<CartItem>()
-        val db = dbHelper.readableDatabase
-        val cursor = db.query(FarmEasyDatabaseHelper.TABLE_CART, null, null, null, null, null, null)
-        cursor.use {
-            while (it.moveToNext()) {
-                val product = MarketplaceProduct(
-                    id = it.getString(it.getColumnIndexOrThrow("productId")),
-                    name = it.getString(it.getColumnIndexOrThrow("name")),
-                    category = it.getString(it.getColumnIndexOrThrow("category")),
-                    brand = it.getString(it.getColumnIndexOrThrow("brand")),
-                    price = it.getDouble(it.getColumnIndexOrThrow("price")),
-                    unit = it.getString(it.getColumnIndexOrThrow("unit")),
-                    description = it.getString(it.getColumnIndexOrThrow("description"))
-                )
-                val qty = it.getInt(it.getColumnIndexOrThrow("quantity"))
-                list.add(CartItem(product = product, quantity = qty))
-            }
-        }
-        _cartFlow.value = list
-    }
-
-    suspend fun insertOrUpdate(item: CartItem) = withContext(Dispatchers.IO) {
-        val db = dbHelper.writableDatabase
-        val values = ContentValues().apply {
-            put("productId", item.product.id)
-            put("name", item.product.name)
-            put("category", item.product.category)
-            put("brand", item.product.brand)
-            put("price", item.product.price)
-            put("unit", item.product.unit)
-            put("description", item.product.description)
-            put("quantity", item.quantity)
-        }
-        db.insertWithOnConflict(
-            FarmEasyDatabaseHelper.TABLE_CART,
-            null,
-            values,
-            android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
-        )
-        refresh()
-    }
-
-    suspend fun delete(productId: String) = withContext(Dispatchers.IO) {
-        val db = dbHelper.writableDatabase
-        db.delete(FarmEasyDatabaseHelper.TABLE_CART, "productId = ?", arrayOf(productId))
-        refresh()
-    }
-
-    suspend fun clear() = withContext(Dispatchers.IO) {
-        val db = dbHelper.writableDatabase
-        db.delete(FarmEasyDatabaseHelper.TABLE_CART, null, null)
-        refresh()
-    }
-}
-
 class ChatDao(private val dbHelper: FarmEasyDatabaseHelper) {
     private val _messagesFlow = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messagesFlow: Flow<List<ChatMessage>> = _messagesFlow.onStart { refresh() }
