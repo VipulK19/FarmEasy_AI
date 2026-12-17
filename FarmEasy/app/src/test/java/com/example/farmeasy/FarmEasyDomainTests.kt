@@ -7,7 +7,7 @@ import com.example.farmeasy.data.repository.indianMobileNumber
 import com.example.farmeasy.domain.model.*
 import com.example.farmeasy.domain.repository.AuthRepository
 import com.example.farmeasy.domain.repository.FarmRepository
-import com.example.farmeasy.domain.repository.MarketplaceRepository
+
 import com.example.farmeasy.domain.usecase.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -108,18 +108,9 @@ class FarmEasyDomainTests {
     }
 
     @Test
-    fun cartItem_subtotalCalculatesCorrectly() {
-        val product = MarketplaceProduct(
-            id = "test_p1",
-            name = "Urea Bag",
-            category = "Fertilizers",
-            brand = "IFFCO",
-            price = 266.50,
-            unit = "45kg",
-            description = "Test description"
-        )
-        val cartItem = CartItem(product = product, quantity = 3)
-        assertEquals(799.50, cartItem.subtotal, 0.001)
+    fun shopMoneyUsesPaise() {
+        assertEquals(26650L, com.example.farmeasy.feature.marketplace.paise("266.50"))
+        assertNull(com.example.farmeasy.feature.marketplace.paise("1.234"))
     }
 
     @Test
@@ -198,13 +189,9 @@ class FarmEasyDomainTests {
     }
 
     @Test
-    fun manageMarketplaceUseCase_checkoutBlankAddress_returnsFailure() = runBlocking {
-        val mockRepo = object : FakeMarketplaceRepository() {}
-        val manageMarketplace = ManageMarketplaceUseCase(mockRepo)
-
-        val result = manageMarketplace.checkout("   ")
-        assertTrue(result.isFailure)
-        assertEquals("Delivery address is required for ordering.", result.exceptionOrNull()?.message)
+    fun shopPinValidation() {
+        assertTrue(com.example.farmeasy.feature.marketplace.validPin("411001"))
+        assertFalse(com.example.farmeasy.feature.marketplace.validPin("012345"))
     }
 
     @Test
@@ -274,19 +261,6 @@ open class FakeFarmRepository : FarmRepository {
     override suspend fun addCrop(crop: Crop): Result<Unit> = Result.success(Unit)
     override suspend fun updateCrop(crop: Crop): Result<Unit> = Result.success(Unit)
     override suspend fun deleteCrop(cropId: String, farmId: String): Result<Unit> = Result.success(Unit)
-}
-
-open class FakeMarketplaceRepository : MarketplaceRepository {
-    override fun getProducts(category: String?): Flow<List<MarketplaceProduct>> = flowOf(emptyList())
-    override fun getCart(): Flow<List<CartItem>> = flowOf(emptyList())
-    override suspend fun addToCart(product: MarketplaceProduct, quantity: Int) {}
-    override suspend fun updateQuantity(productId: String, quantity: Int) {}
-    override suspend fun removeFromCart(productId: String) {}
-    override suspend fun clearCart() {}
-    override fun getOrders(): Flow<List<Order>> = flowOf(emptyList())
-    override suspend fun placeOrder(deliveryAddress: String): Result<Order> = Result.success(
-        Order(items = emptyList(), totalAmount = 0.0, deliveryAddress = deliveryAddress)
-    )
 }
 
 open class FakeDiseaseRepository : com.example.farmeasy.domain.repository.DiseaseRepository {

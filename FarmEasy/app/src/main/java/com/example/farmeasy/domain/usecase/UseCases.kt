@@ -143,18 +143,6 @@ class SendChatMessageUseCase(private val repository: ChatRepository) {
  * Marketplace & Cart Use Case
  */
 class ManageMarketplaceUseCase(private val repository: MarketplaceRepository) {
-    fun getProducts(category: String? = null): Flow<List<MarketplaceProduct>> = repository.getProducts(category)
-    fun getCart(): Flow<List<CartItem>> = repository.getCart()
-    fun getOrders(): Flow<List<Order>> = repository.getOrders()
-
-    suspend fun addToCart(product: MarketplaceProduct, quantity: Int = 1) = repository.addToCart(product, quantity)
-    suspend fun updateQuantity(productId: String, quantity: Int) = repository.updateQuantity(productId, quantity)
-    suspend fun removeFromCart(productId: String) = repository.removeFromCart(productId)
-
-    suspend fun checkout(address: String): Result<Order> {
-        if (address.trim().isBlank()) {
-            return Result.failure(IllegalArgumentException("Delivery address is required for ordering."))
-        }
-        return repository.placeOrder(address.trim())
-    }
+    fun changes() = repository.changes()
+    suspend fun request(data: kotlinx.serialization.json.JsonObject, image: ByteArray? = null) = repository.request(data, image)
 }

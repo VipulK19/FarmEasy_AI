@@ -237,57 +237,6 @@ class DealerRepositoryImpl : DealerRepository {
     }
 }
 
-class MarketplaceRepositoryImpl(
-    private val cartDao: CartDao
-) : MarketplaceRepository {
-    private val productsFlow = MutableStateFlow(SampleData.sampleProducts)
-    private val ordersFlow = MutableStateFlow<List<Order>>(emptyList())
-
-    override fun getProducts(category: String?): Flow<List<MarketplaceProduct>> {
-        if (category == null || category == "All") return productsFlow
-        val filtered = SampleData.sampleProducts.filter { it.category == category }
-        return MutableStateFlow(filtered)
-    }
-
-    override fun getCart(): Flow<List<CartItem>> = cartDao.cartFlow
-
-    override suspend fun addToCart(product: MarketplaceProduct, quantity: Int) {
-        val current = cartDao.cartFlow.first()
-        val existing = current.find { it.product.id == product.id }
-        if (existing != null) {
-            cartDao.insertOrUpdate(existing.copy(quantity = existing.quantity + quantity))
-        } else {
-            cartDao.insertOrUpdate(CartItem(product = product, quantity = quantity))
-        }
-    }
-
-    override suspend fun updateQuantity(productId: String, quantity: Int) {
-        if (quantity <= 0) {
-            cartDao.delete(productId)
-        } else {
-            val current = cartDao.cartFlow.first()
-            val existing = current.find { it.product.id == productId }
-            if (existing != null) {
-                cartDao.insertOrUpdate(existing.copy(quantity = quantity))
-            }
-        }
-    }
-
-    override suspend fun removeFromCart(productId: String) {
-        cartDao.delete(productId)
-    }
-
-    override suspend fun clearCart() {
-        cartDao.clear()
-    }
-
-    override fun getOrders(): Flow<List<Order>> = ordersFlow
-
-    override suspend fun placeOrder(deliveryAddress: String): Result<Order> =
-        Result.failure(IllegalStateException("Online checkout is unavailable until seller fulfillment and payment verification are configured."))
-
-}
-
 class WeatherRepositoryImpl(
     private val service: OpenMeteoService,
     private val finder: com.example.farmeasy.data.remote.weather.PlaceFinder,

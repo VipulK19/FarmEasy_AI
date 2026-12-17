@@ -15,7 +15,11 @@ const answer = content => Response.json({choices:[{message:{content}}]});
 test("legacy clients and rollback never share inputs with a new provider", () => {
   assert.deepEqual(providers(request()), ["groq"]);
   assert.deepEqual(providers(request("unknown")), ["groq"]);
-  assert.deepEqual(providers(request("dual-v1")), ["nvidia","groq"]);
+  assert.deepEqual(providers(request("dual-v1")), ["groq","nvidia"]);
+  delete env.GROQ_API_KEY;
+  assert.deepEqual(providers(request("dual-v1")), ["nvidia"]);
+  assert.deepEqual(providers(request()), []);
+  env.GROQ_API_KEY = "groq";
   env.FARMEASY_AI_PRIMARY = "groq";
   assert.deepEqual(providers(request("dual-v1")), ["groq"]);
   delete env.FARMEASY_AI_PRIMARY;
@@ -34,22 +38,35 @@ test("app quota prevents all provider calls", async () => {
 
 test("one quota charge for a rate limited primary and successful backup", async () => {
   const calls = [];
-  env.NVIDIA_TEXT_MODEL = "nvidia/nemotron-3-ultra-testing";
+  env.GROQ_MODEL = "openai/gpt-oss-testing";
   globalThis.fetch = async (url, options) => {
     calls.push([new URL(url).host, options.headers.Authorization]);
     if (url.includes("/rpc/")) return Response.json("reserved");
     const input = JSON.parse(options.body);
     assert.match(input.messages[0].content,/Marathi/);
-    if (url.includes("nvidia")) {
-      assert.match(input.model,/nemotron-3-ultra/);
+    if (url.includes("groq")) {
+      assert.match(input.model,/gpt-oss/);
       return new Response(null,{status:429});
     }
     return answer("जमीन तपासा.");
   };
   const result = await (await handler(request("dual-v1"))).json();
-  assert.equal(result.advisory.provider,"groq");
-  delete env.NVIDIA_TEXT_MODEL;
-  assert.deepEqual(calls,[["example.org","Bearer user"],["integrate.api.nvidia.com","Bearer nim"],["api.groq.com","Bearer groq"]]);
+  assert.equal(result.advisory.provider,"nvidia");
+  delete env.GROQ_MODEL;
+  assert.deepEqual(calls,[["example.org","Bearer user"],["api.groq.com","Bearer groq"],["integrate.api.nvidia.com","Bearer nim"]]);
+});
+
+test("healthy Groq responds alone for chat, vision and crop advice", async () => {
+  const models = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(new URL(url).host, "api.groq.com");
+    models.push(JSON.parse(options.body).model);
+    return answer('{"ok":true}');
+  };
+  for (const input of [{system:"chat"}, {jpeg:"ABCD"}, {}]) {
+    await complete(providers(request("dual-v1")), {prompt:"check", ...input});
+  }
+  assert.deepEqual(models, ["openai/gpt-oss-120b","qwen/qwen3.8-27b","openai/gpt-oss-120b"]);
 });
 
 test("Omni gets JPEG, uncertain evidence is final, only final text leaves the adapter", async () => {

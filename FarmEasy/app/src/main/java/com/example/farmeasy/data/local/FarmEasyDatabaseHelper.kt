@@ -21,8 +21,6 @@ class FarmEasyDatabaseHelper(context: Context, databaseName: String = DATABASE_N
         const val TABLE_DISEASE_ANALYSIS = "disease_analysis"
         const val TABLE_SOIL_ASSESSMENT = "soil_assessment"
         const val TABLE_RECOMMENDATIONS = "recommendations"
-        const val TABLE_CART = "cart_items"
-        const val TABLE_ORDERS = "orders"
         const val TABLE_WEATHER = "weather_cache"
         const val TABLE_CHAT = "chat_messages"
         const val TABLE_NOTIFICATIONS = "notifications"
@@ -112,32 +110,6 @@ class FarmEasyDatabaseHelper(context: Context, databaseName: String = DATABASE_N
                 rationale TEXT NOT NULL,
                 safetyPrecautions TEXT NOT NULL,
                 confidenceScore REAL NOT NULL,
-                createdAt INTEGER NOT NULL
-            );
-        """.trimIndent())
-
-        // Cart items
-        db.execSQL("""
-            CREATE TABLE $TABLE_CART (
-                productId TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                category TEXT NOT NULL,
-                brand TEXT NOT NULL,
-                price REAL NOT NULL,
-                unit TEXT NOT NULL,
-                description TEXT NOT NULL,
-                quantity INTEGER NOT NULL
-            );
-        """.trimIndent())
-
-        // Orders
-        db.execSQL("""
-            CREATE TABLE $TABLE_ORDERS (
-                id TEXT PRIMARY KEY,
-                itemsJson TEXT NOT NULL,
-                totalAmount REAL NOT NULL,
-                status TEXT NOT NULL,
-                deliveryAddress TEXT NOT NULL,
                 createdAt INTEGER NOT NULL
             );
         """.trimIndent())

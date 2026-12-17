@@ -102,64 +102,6 @@ object SampleData {
         )
     )
 
-    val sampleProducts = listOf(
-        MarketplaceProduct(
-            id = "prod_001",
-            name = "Neem Coated Urea (45kg)",
-            category = "Fertilizers",
-            brand = "KRIBHCO / IFFCO",
-            price = 266.50,
-            unit = "45kg Bag",
-            description = "Subsidized Neem coated urea for slow nitrogen release and enhanced nutrient use efficiency.",
-            inStock = true,
-            rating = 4.8f
-        ),
-        MarketplaceProduct(
-            id = "prod_002",
-            name = "DAP 18:46:0 Di-Ammonium Phosphate",
-            category = "Fertilizers",
-            brand = "IFFCO",
-            price = 1350.00,
-            unit = "50kg Bag",
-            description = "High-grade phosphatic fertilizer providing 18% nitrogen and 46% phosphorus for strong root foundation.",
-            inStock = true,
-            rating = 4.7f
-        ),
-        MarketplaceProduct(
-            id = "prod_003",
-            name = "Trichoderma Viride Bio-Fungicide",
-            category = "Bio-Pesticides",
-            brand = "Anand Agro Care",
-            price = 240.00,
-            unit = "1kg Pack",
-            description = "Eco-friendly bio-fungicide for seed treatment and soil application to control root rot, wilt, and damping-off.",
-            inStock = true,
-            rating = 4.9f
-        ),
-        MarketplaceProduct(
-            id = "prod_004",
-            name = "Cold Pressed Neem Oil (10,000 ppm)",
-            category = "Bio-Pesticides",
-            brand = "EcoNeem",
-            price = 380.00,
-            unit = "1 Litre Bottle",
-            description = "Broad-spectrum botanical pesticide effective against sucking pests, whiteflies, and aphids.",
-            inStock = true,
-            rating = 4.6f
-        ),
-        MarketplaceProduct(
-            id = "prod_005",
-            name = "16mm Inline Drip Lateral Roll (400m)",
-            category = "Tools & Irrigation",
-            brand = "Jain Irrigation",
-            price = 2850.00,
-            unit = "400m Roll",
-            description = "Class II UV-stabilized cylindrical dripper lateral pipe with 40cm emitter spacing (2 LPH).",
-            inStock = true,
-            rating = 4.7f
-        )
-    )
-
     val sampleRecommendations = listOf(
         AgriculturalRecommendation(
             id = "rec_001",

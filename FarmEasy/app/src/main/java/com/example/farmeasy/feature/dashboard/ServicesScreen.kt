@@ -38,7 +38,7 @@ fun ServicesScreen(
     val marketServices = listOf(
         ServiceItem("Govt Schemes & Subsidies", "Loan relief, crop support, insurance and solar pumps", Icons.Default.AccountBalance, Screen.Schemes.route),
         ServiceItem("Agricultural Loans & Credit", "Cash credit, dairy, fisheries and tractor loans", Icons.Default.Payment, Screen.Loans.route),
-        ServiceItem("Kisan Marketplace", "Order certified fertilizers, bio-pesticides, and tools", Icons.Default.ShoppingBag, Screen.Marketplace.route),
+        ServiceItem("Kisan Marketplace", "Browse farm supplies and check delivery", Icons.Default.ShoppingBag, Screen.Marketplace.route),
         ServiceItem("Agri Dealer Locator", "Find nearby certified fertilizer, seed, and tool stores", Icons.Default.Store, Screen.Dealers.route)
     )
 

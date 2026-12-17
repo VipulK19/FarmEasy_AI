@@ -60,7 +60,6 @@ class DefaultAppContainer(
     private val cropDao = CropDao(dbHelper)
     private val diseaseDao = DiseaseDao(dbHelper)
     private val soilDao = SoilDao(dbHelper)
-    private val cartDao = CartDao(dbHelper)
     private val chatDao = ChatDao(dbHelper)
     private val notificationDao = NotificationDao(dbHelper)
     private val preferencesDataStore = PreferencesDataStore(context)
@@ -108,7 +107,7 @@ class DefaultAppContainer(
     }
 
     override val marketplaceRepository: MarketplaceRepository by lazy {
-        MarketplaceRepositoryImpl(cartDao)
+        com.example.farmeasy.data.repository.ShopRepository(authRepository, httpClient)
     }
 
     override val weatherRepository: WeatherRepository by lazy {

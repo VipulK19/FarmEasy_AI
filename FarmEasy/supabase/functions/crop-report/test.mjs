@@ -156,15 +156,36 @@ test("shared visual signs can support a symptom report but cannot inherit a dise
   assert.equal((await run({...candidate,crop:"cherry"},local)).data.status,"uncertain");
 });
 
+test("one reservation covers a Groq vision outage, Omni fallback and Groq advice", async () => {
+  const calls = [];
+  globalThis.fetch = async url => {
+    calls.push(String(url));
+    if (calls.length === 1) return Response.json("reserved");
+    if (calls.length === 2) return new Response(null,{status:503});
+    return Response.json({choices:[{message:{content:JSON.stringify(calls.length === 3 ? vision : advice)}}]});
+  };
+  const result = await handler(new Request("https://example.invalid", {
+    method:"POST",headers:{authorization:"Bearer test","X-FarmEasy-AI":"dual-v1"},
+    body:JSON.stringify({...body,local:"Tomato - Early blight"})
+  }));
+  const data = await result.json();
+  assert.equal(calls.length,4);
+  assert.match(calls[0],/rpc/);
+  assert.match(calls[1],/api.groq.com/);
+  assert.equal(data.vision.provider,"nvidia");
+  assert.equal(data.advisory.provider,"groq");
+  assert.equal(data.leafAgreement,true);
+});
+
 test("Omni cannot issue treatment for a conflicting or unsupported isolated leaf", async () => {
   const lettuce = {...vision, scene:"detail", crop:"lettuce", status:"pest", condition:"chewing damage"};
   for (const input of [{}, {route:"leaf:Tomato",local:"Tomato - Early blight"}, {knownCrop:"tomato"}]) {
-    const result = await run(lettuce,input,advice,"dual-v1");
+    const result = await run(lettuce,input,advice,"nvidia-only");
     assert.equal(result.calls,2);
     assert.equal(result.data.status,"uncertain");
     assert.equal(result.data.advice,undefined);
   }
-  const exact = await run(vision,{local:"Tomato - Early blight"},advice,"dual-v1");
+  const exact = await run(vision,{local:"Tomato - Early blight"},advice,"nvidia-only");
   assert.equal(exact.data.leafAgreement,true);
   assert.equal(exact.data.vision.provider,"nvidia");
 });

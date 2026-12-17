@@ -18,7 +18,7 @@ export function providers(request: Request): Provider[] {
   const mode = request.headers.get("X-FarmEasy-AI");
   const order: Provider[] = mode === "nvidia-only" ? ["nvidia"] :
     mode === "dual-v1" && Deno.env.get("FARMEASY_AI_PRIMARY") !== "groq" ?
-      ["nvidia", "groq"] : ["groq"];
+      ["groq", "nvidia"] : ["groq"];
   return order.filter(p => !!keyFor(p));
 }
 

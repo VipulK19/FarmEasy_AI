@@ -20,7 +20,39 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.farmeasy.navigation.FarmEasyNavGraph
 import com.example.farmeasy.ui.theme.FarmEasyTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataListener {
+    internal var paymentResult by mutableStateOf<Triple<String,String?,String?>?>(null)
+    private var pendingOrder: String? = null
+
+    internal fun pay(id:String, key:String, gateway:String, amount:Long) {
+        require(key.startsWith("rzp_test_") && gateway.startsWith("order_"))
+        pendingOrder=id
+        com.razorpay.Checkout().apply {
+            setKeyID(key)
+            open(this@MainActivity, org.json.JSONObject().apply {
+                put("name","FarmEasy test store")
+                put("order_id",gateway)
+                put("amount",amount)
+                put("currency","INR")
+                put("retry", org.json.JSONObject().put("enabled",false))
+            })
+        }
+    }
+
+    override fun onPaymentSuccess(paymentId:String?, data:com.razorpay.PaymentData?) {
+        pendingOrder?.let { paymentResult=Triple(it,paymentId,data?.signature) }
+        pendingOrder=null
+    }
+
+    override fun onPaymentError(code:Int, response:String?, data:com.razorpay.PaymentData?) {
+        pendingOrder?.let { paymentResult=Triple(it,null,null) }
+        pendingOrder=null
+    }
+
+    override fun onSaveInstanceState(outState:Bundle) {
+        outState.putString("shop_pending",pendingOrder)
+        super.onSaveInstanceState(outState)
+    }
 
     private var emailReturnCount by mutableStateOf(0)
     private var linkFailed by mutableStateOf(false)
@@ -60,6 +92,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingOrder=savedInstanceState?.getString("shop_pending")
         enableEdgeToEdge()
 
         val app = application as FarmEasyApplication

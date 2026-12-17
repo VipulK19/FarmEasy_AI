@@ -1,143 +1,138 @@
 package com.example.farmeasy.feature.marketplace
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.farmeasy.domain.model.CartItem
-import com.example.farmeasy.domain.model.MarketplaceProduct
-import com.example.farmeasy.domain.model.Order
 import com.example.farmeasy.domain.usecase.ManageMarketplaceUseCase
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import com.example.farmeasy.data.repository.ShopError
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+import java.io.ByteArrayOutputStream
+import java.util.UUID
 
-data class MarketplaceUiState(
-    val selectedCategory: String = "All",
-    val searchQuery: String = "",
-    val products: List<MarketplaceProduct> = emptyList(),
-    val cartItems: List<CartItem> = emptyList(),
-    val orders: List<Order> = emptyList(),
-    val deliveryAddressInput: String = "Farm Parcel 1, Haveli, Pune",
-    val isCheckingOut: Boolean = false,
-    val lastPlacedOrder: Order? = null,
-    val errorMessage: String? = null
-) {
-    val cartTotal: Double
-        get() = cartItems.sumOf { it.subtotal }
-
-    val cartItemCount: Int
-        get() = cartItems.sumOf { it.quantity }
+internal typealias RowData = JsonObject
+internal val empty = JsonObject(emptyMap())
+internal fun RowData.str(k:String) = (get(k) as? JsonPrimitive)?.contentOrNull.orEmpty()
+internal fun RowData.num(k:String) = str(k).toLongOrNull() ?: 0L
+internal fun RowData.yes(k:String) = str(k) == "true"
+internal fun RowData.obj(k:String) = get(k) as? JsonObject ?: empty
+internal fun RowData.rows(k:String) = (get(k) as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
+internal fun RowData.valuesOf(k:String) = (get(k) as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+internal val RowData.id get() = str("id")
+internal fun validPin(s:String) = s.matches(Regex("[1-9][0-9]{5}"))
+internal fun paise(s:String) = s.takeIf { it.matches(Regex("[0-9]{1,7}([.][0-9]{1,2})?")) }
+    ?.toBigDecimal()?.movePointRight(2)?.longValueExact()
+internal fun money(n:Long) = "₹" + java.math.BigDecimal.valueOf(n,2).toPlainString()
+internal fun RowData.net() = num("price") - num("discount")
+internal fun RowData.rate(qty:Long) = if (num("bulk_price")>0 && qty>=num("bulk_min")) num("bulk_price") else net()
+internal fun fields(vararg args: Pair<String,Any?>) = buildJsonObject {
+    for ((k,v) in args) when(v) {
+        null -> Unit
+        is JsonElement -> put(k,v)
+        is Number -> put(k,v)
+        is Boolean -> put(k,v)
+        else -> put(k,v.toString())
+    }
 }
 
-sealed interface MarketplaceUiEvent {
-    data class CategorySelected(val category: String) : MarketplaceUiEvent
-    data class SearchQueryChanged(val query: String) : MarketplaceUiEvent
-    data class AddToCart(val product: MarketplaceProduct) : MarketplaceUiEvent
-    data class UpdateCartQuantity(val productId: String, val newQuantity: Int) : MarketplaceUiEvent
-    data class RemoveFromCart(val productId: String) : MarketplaceUiEvent
-    data class AddressChanged(val address: String) : MarketplaceUiEvent
-    object PlaceOrder : MarketplaceUiEvent
-    object DismissOrderConfirmation : MarketplaceUiEvent
-    object DismissError : MarketplaceUiEvent
-}
-
-class MarketplaceViewModel(
-    private val useCase: ManageMarketplaceUseCase
-) : ViewModel() {
-
-    private val _uiState = MutableStateFlow(MarketplaceUiState())
-    val uiState: StateFlow<MarketplaceUiState> = _uiState.asStateFlow()
-
-    private var allProducts = listOf<MarketplaceProduct>()
-
-    init {
-        loadData()
-    }
-
-    private fun loadData() {
-        viewModelScope.launch {
-            useCase.getProducts().collect { list ->
-                allProducts = list
-                filterProducts(_uiState.value.selectedCategory, _uiState.value.searchQuery)
-            }
-        }
-
-        viewModelScope.launch {
-            useCase.getCart().collect { cart ->
-                _uiState.update { it.copy(cartItems = cart) }
-            }
-        }
-
-        viewModelScope.launch {
-            useCase.getOrders().collect { orders ->
-                _uiState.update { it.copy(orders = orders) }
-            }
-        }
-    }
-
-    fun onEvent(event: MarketplaceUiEvent) {
-        when (event) {
-            is MarketplaceUiEvent.CategorySelected -> {
-                _uiState.update { it.copy(selectedCategory = event.category) }
-                filterProducts(event.category, _uiState.value.searchQuery)
-            }
-            is MarketplaceUiEvent.SearchQueryChanged -> {
-                _uiState.update { it.copy(searchQuery = event.query) }
-                filterProducts(_uiState.value.selectedCategory, event.query)
-            }
-            is MarketplaceUiEvent.AddToCart -> {
-                viewModelScope.launch { useCase.addToCart(event.product) }
-            }
-            is MarketplaceUiEvent.UpdateCartQuantity -> {
-                viewModelScope.launch { useCase.updateQuantity(event.productId, event.newQuantity) }
-            }
-            is MarketplaceUiEvent.RemoveFromCart -> {
-                viewModelScope.launch { useCase.removeFromCart(event.productId) }
-            }
-            is MarketplaceUiEvent.AddressChanged -> _uiState.update { it.copy(deliveryAddressInput = event.address) }
-            is MarketplaceUiEvent.PlaceOrder -> placeOrder()
-            is MarketplaceUiEvent.DismissOrderConfirmation -> _uiState.update { it.copy(lastPlacedOrder = null) }
-            is MarketplaceUiEvent.DismissError -> _uiState.update { it.copy(errorMessage = null) }
-        }
-    }
-
-    private fun filterProducts(category: String, query: String) {
-        var list = allProducts
-        if (category != "All") {
-            list = list.filter { it.category == category }
-        }
-        if (query.isNotBlank()) {
-            val q = query.lowercase().trim()
-            list = list.filter {
-                it.name.lowercase().contains(q) ||
-                        it.brand.lowercase().contains(q) ||
-                        it.description.lowercase().contains(q)
-            }
-        }
-        _uiState.update { it.copy(products = list) }
-    }
-
-    private fun placeOrder() {
-        val s = _uiState.value
-        _uiState.update { it.copy(isCheckingOut = true, errorMessage = null) }
-        viewModelScope.launch {
-            val result = useCase.checkout(s.deliveryAddressInput)
-            if (result.isSuccess) {
-                _uiState.update {
-                    it.copy(
-                        isCheckingOut = false,
-                        lastPlacedOrder = result.getOrNull()
-                    )
+class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewModel() {
+    var data by mutableStateOf(empty)
+        private set
+    var page by mutableStateOf("Shop")
+    var quote by mutableStateOf(empty)
+    var launchPayment by mutableStateOf(empty)
+    var message by mutableStateOf("")
+    var busy by mutableStateOf(false)
+    var coupon by mutableStateOf("")
+    var pickup by mutableStateOf(false)
+    var buyerType by mutableStateOf("Household")
+    var liveUpdate by mutableStateOf("")
+    suspend fun watchOrders() {
+        service.changes().collect {
+            while (busy) delay(250)
+            val before=data.rows("notices").firstOrNull()?.id
+            try {
+                val latest=service.request(fields("op" to "snapshot"))
+                if (!busy && before!=latest.rows("notices").firstOrNull()?.id) {
+                    data=latest
+                    liveUpdate="Order update • "+latest.rows("notices").firstOrNull()?.str("status").orEmpty().replace('_',' ')
                 }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isCheckingOut = false,
-                        errorMessage = result.exceptionOrNull()?.message ?: "Order checkout failed."
-                    )
-                }
-            }
+            } catch(e:CancellationException) { throw e } catch(_:Exception) { liveUpdate="Refresh for the latest orders" }
         }
+    }
+    private var requestId = ""
+    init { run("snapshot") }
+
+    fun go(next:String) { page=next; message=""; quote=empty; liveUpdate="" }
+
+    fun run(op:String, args:RowData=empty, next:String?=null, photo:Pair<Context,Uri>?=null) {
+        if (busy) return
+        busy=true
+        message=""
+        viewModelScope.launch {
+            try {
+                val payload = buildJsonObject {
+                    args.forEach { (k,v)-> put(k,v) }
+                    put("op",op)
+                    if (op=="quote" || op=="place") {
+                        put("code",coupon)
+                        put("buyer_type",buyerType)
+                        put("pickup",pickup)
+                    }
+                    if (op=="place") { put("id",requestId); put("quote",quote) }
+                }
+                val image = photo?.let { withContext(Dispatchers.IO) { jpeg(it.first,it.second) } }
+                val result = service.request(payload,image)
+                if (op=="quote") {
+                    quote=result
+                    requestId=UUID.randomUUID().toString()
+                    return@launch
+                }
+                quote=empty
+                if (op=="pay") { launchPayment=result; return@launch }
+                if (op=="place") {
+                    page="Orders"
+                    coupon=""
+                    message=if (args.str("method")=="cod") "COD order confirmed" else "Order reserved. Complete payment within 15 minutes."
+                } else {
+                    if (next!=null) page=next
+                    message=when(op){
+                        "snapshot" -> ""
+                        "verify","sync","abort" -> "Order status • "+result.str("status").replace('_',' ')
+                        "register" -> "Application submitted for review"
+                        "refund" -> "Check refund status below"
+                        else -> "Updated"
+                    }
+                }
+                data=if(op=="snapshot")result else service.request(fields("op" to "snapshot"))
+                if(op=="place" && args.str("method")=="online")
+                    launchPayment=service.request(fields("op" to "pay","id" to result.id))
+            } catch(e:CancellationException) { throw e }
+            catch(e:Exception) {
+                quote=empty
+                if(op in listOf("place","verify","abort","pay")) page="Orders"
+                message=(e as? ShopError)?.message ?: "Couldn’t confirm. Refresh and check orders before retrying."
+            } finally { busy=false }
+        }
+    }
+
+    private fun jpeg(context:Context, uri:Uri):ByteArray {
+        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+        require(bounds.outWidth>0 && bounds.outHeight>0)
+        val options=BitmapFactory.Options().apply {
+            while(maxOf(bounds.outWidth,bounds.outHeight)/inSampleSize>1400) inSampleSize*=2
+        }
+        val bitmap=context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
+            ?: throw ShopError("Select a valid product photo")
+        return try { ByteArrayOutputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.JPEG,82,it)
+            if(it.size()>1500000) throw ShopError("Choose a smaller photo")
+            it.toByteArray()
+        } } finally { bitmap.recycle() }
     }
 }

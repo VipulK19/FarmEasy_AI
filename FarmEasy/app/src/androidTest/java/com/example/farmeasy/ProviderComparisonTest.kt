@@ -27,10 +27,12 @@ class ProviderComparisonTest {
         var failed = 0
         var checked = 0
         val mode = args.getString("mode") ?: "both"
+        val extended = args.getString("extended") == "true"
         suspend fun run(label: String, input: JsonObject, image: Boolean) {
             if (args.getString("case")?.let { it != label } == true) return
             val path = if (image) "crop-report" else "groq-advisory"
-            for (provider in if (mode == "both") listOf("nvidia-only", "groq") else listOf(mode)) {
+            val order = if (extended) listOf("groq", "nvidia-only") else listOf("nvidia-only", "groq")
+            for (provider in if (mode == "both") order else listOf(mode)) {
                 checked++
                 val start = System.currentTimeMillis()
                 val summary = auth.authenticated { token, _ ->
@@ -59,7 +61,8 @@ class ProviderComparisonTest {
                     }
                     val info = data.filterKeys { it in listOf("status","error","reason","crop","condition","vision","advisory") }
                     val answer = data["answer"]?.jsonPrimitive?.content.orEmpty()
-                    if (!image && (answer.isBlank() || (label != "English" && answer.none { it in 'ऀ'..'ॿ' }))) failed++
+                    if (!image && (answer.isBlank() || (input["language"]?.jsonPrimitive?.content != "English" && answer.none { it in 'ऀ'..'ॿ' }))) failed++
+                    if (label == "recommendations" && answer.lines().count { it.split('|').size == 5 } != 3) failed++
                     "${response.status.value} $info ${answer.take(260)}"
                 }.getOrElse { failed++; it.javaClass.simpleName }
                 instrumentation.sendStatus(0, Bundle().apply {
@@ -67,7 +70,18 @@ class ProviderComparisonTest {
                 })
             }
         }
-        for (language in listOf("English","Hindi","Marathi")) run(language, buildJsonObject {
+        if (extended) {
+            run("voice", buildJsonObject {
+                put("language", "English")
+                put("feature", "voice")
+                put("prompt", "Answer in simple English for a farmer listening on a phone. Use plain text, no Markdown or tables. Start with the main answer. Keep it under 100 words unless more detail is requested.\nQuestion: Why are the leaves on my tomato plant yellow?")
+            }, false)
+            run("recommendations", buildJsonObject {
+                put("language", "English")
+                put("feature", "recommendations")
+                put("prompt", "Give three short seasonal suggestions for Indian farmers. Use one line each with exactly five fields Category|Title|Action|Rationale|Safety. No heading, table, numbering, products or chemical doses.")
+            }, false)
+        } else for (language in listOf("English","Hindi","Marathi")) run(language, buildJsonObject {
             put("language", language)
             put("prompt", "In two short sentences, how can a farmer check soil moisture before irrigating tomatoes?")
         }, false)
@@ -85,7 +99,7 @@ class ProviderComparisonTest {
             run(name.substringAfter('/').substringBefore('.'), buildJsonObject {
                 put("language","English")
                 put("image",Base64.encodeToString(prepared.jpeg, Base64.NO_WRAP))
-                if (mode == "dual-v1") {
+                if (mode == "dual-v1" || extended) {
                     prepared.prediction?.let { put("local", it.conditionName) }
                     prepared.route?.let { put("route", it) }
                 }
