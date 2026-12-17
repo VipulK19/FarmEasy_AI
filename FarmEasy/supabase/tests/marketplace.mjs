@@ -8,10 +8,18 @@ await pg.exec(`create role anon;create role authenticated;create role service_ro
 await pg.exec(readFileSync(new URL('../migrations/20261216131443_marketplace.sql',import.meta.url),'utf8').split('-- Supabase infrastructure')[0])
 await pg.exec(readFileSync(new URL('../migrations/20261216134150_direct_farms.sql',import.meta.url),'utf8').split('-- Hosted Realtime only')[0])
 await pg.exec(readFileSync(new URL('../migrations/20261217063840_supplier_storefront.sql',import.meta.url),'utf8').split('-- Hosted storage')[0])
+await pg.exec(readFileSync(new URL('../migrations/20261217124547_shop_availability.sql',import.meta.url),'utf8').split('-- Hosted Realtime only')[0])
+await pg.exec(readFileSync(new URL('../migrations/20261217125127_shop_support.sql',import.meta.url),'utf8'))
 const [a,s,u,v]=Array.from({length:4},()=>crypto.randomUUID())
 await pg.exec(`insert into auth.users values ('${a}'),('${s}'),('${u}'),('${v}');insert into public.farmers(id) select id from auth.users;insert into shop.admins values ('${a}');`)
 const run=async (id,op,d={})=>(await pg.query('select public.shop_command($1,$2,$3) as result',[id,op,JSON.stringify(d)])).rows[0].result
 const snap=()=>run(u,'snapshot')
+await run(u,'support',{body:'How do I arrange collection?'})
+const ticket=(await run(a,'snapshot')).support[0]
+assert.equal((await run(s,'snapshot')).support,null)
+await assert.rejects(run(s,'respond',{id:ticket.id,body:'Unauthorized'}))
+await run(a,'respond',{id:ticket.id,body:'Choose pickup in Cart.'})
+assert.equal((await snap()).support[0].answer,'Choose pickup in Cart.')
 const address={name:'Test seller',district:'Pune',state:'Maharashtra',pin:'411001',recipient:'Test buyer',phone:'9000000000',line:'Test road'}
 await assert.rejects(run(s,'register',address))
 const path=s+'/'+crypto.randomUUID()+'.jpg'
@@ -39,6 +47,7 @@ await run(s,'zone',{...address,fee:500,cod:false})
 await run(s,'coupon',{code:'SAVE',amount:100})
 const product={name:'Test item',unit:'pack',description:'test only',category:'Seeds',price:2000,discount:300,stock:3}
 const {id}=await run(s,'product',product)
+assert.equal((await pg.query('select count(*)::int n from public.shop_availability')).rows[0].n,1)
 await assert.rejects(run(u,'archive',{id}))
 await assert.rejects(run(u,'address',{...address,pin:'111'}))
 await run(u,'address',address)

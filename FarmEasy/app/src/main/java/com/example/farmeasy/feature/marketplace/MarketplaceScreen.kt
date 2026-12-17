@@ -1,38 +1,43 @@
 package com.example.farmeasy.feature.marketplace
 
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.farmeasy.BuildConfig
 import com.example.farmeasy.MainActivity
-
-
 @Composable internal fun Panel(content:@Composable ColumnScope.()->Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
-@Composable internal fun Heading(text:String) = Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+@Composable internal fun Heading(text:String) = Text(text,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold)
 @Composable internal fun Field(label:String,value:String,change:(String)->Unit) {
     OutlinedTextField(value,change,label={ Text(label) },modifier=Modifier.fillMaxWidth(),singleLine=true)
 }
 @Composable internal fun Action(label:String,enabled:Boolean=true,action:()->Unit) {
-    FilledTonalButton(action,enabled=enabled) { Text(label) }
+    FilledTonalButton(action,enabled=enabled,shape=RoundedCornerShape(12.dp)) { Text(label) }
 }
 @Composable internal fun Choices(list:List<String>,current:String,change:(String)->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -71,7 +76,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun MarketplaceScreen(vm:MarketplaceViewModel,onNavigateBack:()->Unit) {
+@Composable fun MarketplaceScreen(vm:MarketplaceViewModel,appBar:@Composable ()->Unit={},onNavigateBack:()->Unit) {
     val activity=generateSequence(LocalContext.current) { (it as? android.content.ContextWrapper)?.baseContext }
         .filterIsInstance<MainActivity>().firstOrNull()
     val d=vm.data
@@ -81,22 +86,22 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
     val cart=products.filter{it.num("qty")>0}
     val selected=d.rows("addresses").firstOrNull{it.yes("selected")}
     val region=selected ?: d.obj("profile")
-    var addressReturn by remember{mutableStateOf("Shop")}
-    var query by remember{ mutableStateOf("") }
-    var category by remember{ mutableStateOf("All") }
-    var sort by remember{ mutableStateOf("Nearby") }
-    var deliver by remember{ mutableStateOf(false) }
+
+    var query by rememberSaveable{ mutableStateOf("") }
+    var category by rememberSaveable{ mutableStateOf("All") }
+    var sort by rememberSaveable{ mutableStateOf("Nearby") }
+    var deliver by rememberSaveable{ mutableStateOf(false) }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm,lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED){vm.watchOrders()}
     }
-    var filters by remember { mutableStateOf(false) }
-    var grade by remember { mutableStateOf("Any grade") }
-    var district by remember { mutableStateOf("All districts") }
-    var maximum by remember { mutableStateOf("") }
-    var onlyPickup by remember { mutableStateOf(false) }
-    var detail by remember{ mutableStateOf("") }
-    var photoId by remember{ mutableStateOf("") }
+    var filters by rememberSaveable { mutableStateOf(false) }
+    var grade by rememberSaveable { mutableStateOf("Any grade") }
+    var district by rememberSaveable { mutableStateOf("All districts") }
+    var maximum by rememberSaveable { mutableStateOf("") }
+    var onlyPickup by rememberSaveable { mutableStateOf(false) }
+    var detail by rememberSaveable{ mutableStateOf("") }
+    var photoId by rememberSaveable{ mutableStateOf("") }
     val context=LocalContext.current
     val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if(uri!=null) vm.run(if(photoId=="supplier-proof")"proof" else "image",fields("id" to photoId),photo=context to uri)
@@ -117,111 +122,174 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
             catch(_:Exception){ vm.message="Checkout could not open. Retry from Orders." }
         }
     }
-    LaunchedEffect(page){if(page=="Cart")addressReturn="Cart"}
-    val back={ if(page=="Addresses")vm.go(addressReturn) else if(detail!="")detail="" else if(page=="Shop")onNavigateBack() else vm.go("Shop") }
-    BackHandler(page!="Shop"||detail!=""){back()}
-    val cartTitle="Cart (${cart.sumOf{it.num("qty")}})"
-    var menu by remember{mutableStateOf(false)}
-    Scaffold(topBar={ TopAppBar(title={Column(Modifier.clickable(enabled=page!="Addresses"){addressReturn=if(page=="Cart")"Cart" else "Shop";detail="";vm.go("Addresses")}){ Text(if(page=="Shop")"Farm direct" else page,style=MaterialTheme.typography.titleMedium);Text(listOf(region.str("district"),region.str("pin")).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Choose delivery address"}+" ▾",style=MaterialTheme.typography.labelMedium,maxLines=1)}},navigationIcon={
-        IconButton(back){ Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back") }
-    },actions={if(d.yes("admin"))TextButton({detail="";vm.go("Admin")}){Text("Admin")};IconButton({vm.run("snapshot")},enabled=!vm.busy){Icon(Icons.Default.Refresh,"Refresh")}}) },bottomBar={
-        Column(Modifier.navigationBarsPadding().padding(horizontal=12.dp)){
-            androidx.compose.animation.AnimatedVisibility(cart.isNotEmpty() && page in listOf("Shop","Saved")){
-                Button({detail="";vm.go("Cart")},Modifier.fillMaxWidth()){
-                    Text(cartTitle+"   ·   "+money(cart.sumOf{it.rate(it.num("qty"))*it.num("qty")}));Spacer(Modifier.weight(1f));Text("View cart →")
-                }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-                listOf("Shop","Orders","Saved","More").forEach{label->
-                    TextButton({ if(label=="More")menu=true else {detail="";vm.go(label)} }){Text(label,fontWeight=if(label==page)FontWeight.Bold else FontWeight.Normal)}
-                }
-                DropdownMenu(menu,{menu=false}){
-                    listOf("Seller","Updates","Addresses","Cart").forEach{label->DropdownMenuItem(text={Text(label)},onClick={menu=false;addressReturn="Shop";detail="";vm.go(label)})}
-                }
+    var type by rememberSaveable {mutableStateOf("All")}
+    val browsing=page=="Shop"||page=="Saved"
+    val hasFilters=deliver||onlyPickup||maximum.isNotEmpty()||grade!="Any grade"||district!="All districts"||sort!="Nearby"
+    val home=page=="Shop" && category=="All" && query.isBlank() && !hasFilters && detail==""
+    val categories=products.filter{it.yes("listed")}.map{it.str("category")}.distinct().sorted()
+    val count=cart.sumOf{it.num("qty")}
+    val focus=LocalFocusManager.current
+    fun reset(){category="All";type="All";query="";sort="Nearby";deliver=false;grade="Any grade";district="All districts";maximum="";onlyPickup=false}
+    fun go(next:String){
+        focus.clearFocus()
+        detail=""
+        if(next=="Shop"||next=="Saved")reset()
+        vm.go(next)
+    }
+    fun open(id:String){focus.clearFocus();detail=id}
+    fun choose(name:String){reset();category=name;focus.clearFocus()}
+    fun back(){
+        when {
+            detail!="" -> detail=""
+            page=="Addresses" -> go(vm.addressReturn)
+            page=="Manage orders" -> go("Admin")
+            page=="Farm orders" -> go("Seller")
+            page=="Checkout" -> go("Cart")
+            page=="Orders" && vm.orderId!="" -> vm.orderId=""
+            page!="Shop" -> go("Shop")
+            !home -> reset()
+            else -> onNavigateBack()
+        }
+    }
+    BackHandler {back()}
+    val selectedProduct=products.find{it.id==detail}
+    val address=listOf(region.str("line").substringBefore(","),region.str("district"),region.str("pin")).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Choose delivery address"}
+    val title=when{
+        detail!=""->"Product details"
+        page=="Orders"&&vm.orderId!=""->"Order details"
+        page=="Shop"->if(category=="All")"FarmEasy Market" else category
+        page=="Seller"->"Seller centre"
+        page=="Admin"->"Manage market"
+        page=="Cart"->"Your cart"
+        else->page
+    }
+    MaterialTheme(colorScheme=ShopColors){
+        if(filters)ModalBottomSheet(onDismissRequest={filters=false},containerColor=Color.White){
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Heading("Sort and filter")
+                Choices(listOf("Nearby","Low price","High price","In stock"),sort){sort=it}
+                Choices(listOf("Any grade","Premium","Grade A","Grade B","Standard"),grade){grade=it}
+                Choices(listOf("All districts")+d.rows("sellers").map{it.str("district")}.distinct().sorted(),district){district=it}
+                Field("Maximum ₹ per unit",maximum){if(it.isBlank()||paise(it)!=null)maximum=it}
+                FilterChip(onlyPickup,{onlyPickup=!onlyPickup},{Text("Farm pickup available")})
+                if(validPin(region.str("pin")))FilterChip(deliver,{deliver=!deliver},{Text("Delivers to my PIN")})
+                Row {TextButton({reset()}){Text("Clear all")};Button({filters=false}){Text("Show results")}}
             }
         }
-    }){pad->
-        Column(Modifier.padding(pad).padding(horizontal=16.dp)) {
-            Text("Demo store · Test payments only",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-            if(d.isEmpty()&&vm.busy)repeat(3){Surface(Modifier.fillMaxWidth().height(116.dp).padding(vertical=6.dp),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceVariant){}}
-            if(vm.liveUpdate.isNotBlank()) TextButton({vm.go("Updates")}){ Text(vm.liveUpdate) }
-            if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(vm.message.isNotBlank()) Text(vm.message,Modifier.padding(vertical=6.dp),fontWeight=FontWeight.SemiBold)
-            if(d.isEmpty() && !vm.busy) Action("Retry"){vm.run("snapshot")}
-            if(d.isNotEmpty()) key(page,detail) {
-                LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=60.dp)){
-                    when(page){
-                        "Shop","Saved" -> {
-                            if(detail.isEmpty()){
-                            item {
-                                OutlinedTextField(query,{query=it},label={Text("Search products or sellers")},leadingIcon={Icon(Icons.Default.Search,null)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),singleLine=true)
-                                if(category!="All"||filters)Choices(listOf("All")+d.valuesOf("categories"),category){category=it}
-                                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                                    TextButton({filters=!filters}){Text(if(filters)"Hide filters" else "Filters & sort")}
-                                    if(query.isNotEmpty())TextButton({query=""}){Text("Clear search")}
-                                }
-                                if(filters){
-                                    Choices(listOf("Nearby","Low price","High price","In stock"),sort){sort=it}
-                                    Choices(listOf("Any grade","Premium","Grade A","Grade B","Standard"),grade){grade=it}
-                                    Choices(listOf("All districts")+d.rows("sellers").map{it.str("district")}.distinct().sorted(),district){district=it}
-                                    Field("Maximum ₹ per unit",maximum){if(it.isBlank()||paise(it)!=null)maximum=it}
-                                    FilterChip(onlyPickup,{onlyPickup=!onlyPickup},{Text("Farm pickup available")})
-                                    if(validPin(region.str("pin")))FilterChip(deliver,{deliver=!deliver},{Text("Delivers to my PIN")})
-                                    TextButton({deliver=false;onlyPickup=false;maximum="";grade="Any grade";district="All districts";sort="Nearby";category="All";query=""}){Text("Clear filters")}
-                                }
+        Scaffold(topBar={
+            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(if(home)listOf(Honey,Color(0xfffff6d9)) else listOf(Color.White,Color.White))).statusBarsPadding()){
+                Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+                    if(!home)IconButton({back()}){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
+                    Column(Modifier.weight(1f).clickable(enabled=browsing&&detail==""){go("Addresses")}.padding(start=6.dp)){
+                        Text(title,fontWeight=FontWeight.ExtraBold,fontSize=if(home)22.sp else 18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(if(browsing&&detail=="")"$address ▾" else "Test store · No real charges",fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Pine)
+                    }
+                    if(home&&d.yes("admin"))IconButton({go("Admin")}){Icon(Icons.Default.AdminPanelSettings,"Admin")}
+                    if(browsing&&detail==""){
+                        IconButton({go("Orders")}){Icon(Icons.AutoMirrored.Filled.ReceiptLong,"Orders")}
+                        IconButton({go("Account")},Modifier.background(Color.White,CircleShape)){Icon(Icons.Default.Person,"Account")}
+                    }else if(selectedProduct!=null)Heart(vm,selectedProduct)
+                    else if(page!="Checkout")IconButton({vm.run("snapshot")},enabled=!vm.busy){Icon(Icons.Default.Refresh,"Refresh")}
+                }
+                if(browsing && detail==""){
+                    Row(Modifier.padding(horizontal=12.dp).padding(bottom=6.dp).fillMaxWidth().background(Fog.copy(alpha=.92f),RoundedCornerShape(16.dp)),verticalAlignment=Alignment.CenterVertically){
+                        TextField(query,{query=it;type="All"},Modifier.weight(1f),singleLine=true,
+                            placeholder={Text("Search products or sellers",maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp)},
+                            leadingIcon={Icon(Icons.Default.Search,null)},
+                            colors=TextFieldDefaults.colors(focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent))
+                        if(query.isNotEmpty())IconButton({query=""}){Icon(Icons.Default.Close,"Clear search")}
+                        IconButton({focus.clearFocus();filters=true}){Icon(Icons.Default.Tune,"Filters & sort",tint=if(hasFilters)Leaf else Ink)}
+                    }
+                    if(home){
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            listOf("All","Vegetables","Fruits","Grains","Pulses","Spices","Organic produce").filter{it=="All"||it in categories}.forEach{cat->
+                                TextButton({choose(cat)}){Text(cat,fontWeight=FontWeight.Bold,color=Pine)}
                             }
-                            val list=catalog(d,query,category,sort,page=="Saved",deliver && validPin(region.str("pin")),grade,district,paise(maximum),onlyPickup)
-                            browse(vm,list,page=="Shop"&&query.isBlank()&&category=="All"&&!filters&&!deliver&&!onlyPickup&&maximum.isEmpty()&&grade=="Any grade"&&district=="All districts"&&sort=="Nearby",region,{category=it},{detail=it})
-                            }else items(products.filter{it.id==detail},key={it.id}){p->
-                                val seller=d.rows("sellers").first{it.id==p.str("seller")}
-                                val zone=d.rows("zones").firstOrNull{it.str("seller")==seller.id && it.str("pin")==region.str("pin")}
-                                Panel {
-                                    p.valuesOf("images").take(6).forEach {
-                                        ProduceImage(it,p.str("name"),210)
-                                    }
-                                    if(p.yes("demo")) Text("DEMO • Sample listing",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                                    Heading(p.str("name")+" • "+money(p.net())+" / "+p.str("unit"))
-                                    if(p.num("discount")>0)Text("List "+money(p.num("price"))+" • Save "+money(p.num("discount")))
-                                    if(p.num("bulk_price")>0)Text("Bulk • "+money(p.num("bulk_price"))+" each from "+p.str("bulk_min")+" "+p.str("unit"))
-                                    if(p.str("harvested").isNotEmpty())Text(p.str("grade")+" • Harvested "+p.str("harvested"))
-                                    Text(seller.str("name")+" • "+seller.str("district")+", "+seller.str("state"))
-                                    if(seller.str("pickup").isNotBlank())Text("Free farm pickup")
-                                    Text(if(zone!=null)"Delivery "+money(zone.num("fee")) else if(region.str("pin").isBlank())"Choose a delivery address" else "Delivery unavailable for this PIN")
-                                    Text(if(p.num("available")>0)"${p.num("available")} in stock" else "Out of stock")
-                                    val reviews=p.rows("reviews")
-                                    if(reviews.isNotEmpty()) Text("★ %.1f • %d verified reviews".format(reviews.map{it.num("stars")}.average(),reviews.size))
-                                    Heading("Details and reviews")
-                                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                        Text(p.str("description"))
-                                        Text(listOf(p.str("farming"),p.str("freshness")).filter{it.isNotBlank()}.joinToString(" • "))
-                                        Heading(if(seller.yes("demo"))"Demonstration farmer" else "Approved farmer")
-                                        Text(seller.str("bio"))
-                                        if(seller.str("pickup").isNotBlank())Text("Collect at "+seller.str("pickup"))
-                                        TextButton({query=seller.str("name");category="All";detail=""}){Text("View this farm’s produce")}
-                                        reviews.forEach{Text("★ "+it.str("stars")+"  "+it.str("body"))}
-                                    }
-                                    if(seller.id!=uid){
-                                        Buy(vm,p)
-                                        if(p.num("bulk_price")>0 && p.num("qty")<p.num("bulk_min")) Action("Set cart to "+p.str("bulk_min")+" "+p.str("unit"),!vm.busy && p.num("available")>=p.num("bulk_min")){vm.run("cart",fields("id" to p.id,"qty" to p.num("bulk_min")))}
-                                        TextButton({vm.run("wish",fields("id" to p.id,"save" to !p.yes("saved")))}){Text(if(p.yes("saved"))"Remove from saved" else "Save for later")}
-                                    }
+                        }
+                    }
+                    if(hasFilters)TextButton({reset()}){Text("Clear filters")}
+                }
+                if(vm.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },bottomBar={
+            Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()){
+                AnimatedVisibility(cart.isNotEmpty() && (browsing || detail!="")){
+                    Button({go("Cart")},Modifier.padding(horizontal=14.dp,vertical=6.dp).fillMaxWidth(),shape=RoundedCornerShape(15.dp)){
+                        Box(Modifier.width(36.dp)){ProduceImage(cart.first().photo(),"Cart preview",36)}
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)){
+                            Text("Cart ($count)",fontWeight=FontWeight.Bold)
+                            Text(money(cart.sumOf{it.rate(it.num("qty"))*it.num("qty")}),fontSize=12.sp)
+                        }
+                        Text("View cart  →",fontWeight=FontWeight.Bold)
+                    }
+                }
+                if(page=="Cart"&&detail=="")CartAction(vm,cart,selected)
+                if(page=="Checkout")PaymentAction(vm)
+                if(home)appBar()
+            }
+        }){pad->
+            Column(Modifier.padding(pad).fillMaxSize()){
+                if(vm.liveUpdate.isNotBlank())TextButton({go("Updates")}){Text(vm.liveUpdate)}
+                if(vm.message.isNotBlank()) Text(vm.message,Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold)
+                if(d.isEmpty()){
+                    if(vm.busy)repeat(4){Shine(Modifier.fillMaxWidth().height(138.dp).padding(12.dp))}
+                    else Action("Retry"){vm.run("snapshot")}
+                }else Row(Modifier.fillMaxSize()){
+                    if(browsing&&category!="All"&&detail==""){
+                        LazyColumn(Modifier.width(76.dp).fillMaxHeight().background(Color.White)){
+                            items(listOf("All")+categories){cat->
+                                Column(Modifier.fillMaxWidth().background(if(category==cat)Mint else Color.White).clickable{choose(cat)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                    if(cat=="All")Icon(Icons.Default.GridView,null)
+                                    else ProduceImage(d.obj("categoryPhotos").str(cat).ifBlank{products.find{it.str("category")==cat}?.photo().orEmpty()},cat,50)
+                                    Text(cat,fontSize=11.sp,lineHeight=14.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold)
                                 }
                             }
                         }
-                        "Updates" -> {
-                            if(d.rows("notices").isEmpty())item{Text("Order updates will appear here.")}
-                            items(d.rows("notices")){n->Panel {
-                                Heading(n.str("status").replace('_',' '))
-                                if(n.str("purchase").isEmpty())Action("View application"){vm.go(if(n.str("status").contains("requested"))"Admin" else "Seller")} else Column{
-                                Text("Order "+n.str("purchase").take(8)+" • "+n.str("created").take(16).replace('T',' ')+" UTC")
-                                Action("Open orders"){vm.go(if(d.rows("orders").any{it.id==n.str("purchase")&&it.yes("mine")})"Orders" else if(d.yes("admin"))"Admin" else "Seller")}
+                    }
+                    val listState=rememberLazyListState()
+                    LaunchedEffect(page,detail,category,type,query,vm.orderId){listState.scrollToItem(0)}
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight(),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(if(category!="All"&&browsing)8.dp else 14.dp)){
+                        when{
+                            detail!="" -> if(selectedProduct==null)item{Text("Listing unavailable")} else productDetails(vm,selectedProduct,region,::open){name->go("Shop");query=name}
+                            browsing -> {
+                                val list=catalog(d,query,category,sort,page=="Saved",deliver && validPin(region.str("pin")),grade,district,paise(maximum),onlyPickup)
+                                if(home)item{
+                                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                        BadgeText("Demo · Test only")
+                                        Spacer(Modifier.weight(1f))
+                                        TextButton({go("Saved")}){Icon(Icons.Default.FavoriteBorder,null,Modifier.size(18.dp));Text(" Saved")}
+                                        IconButton({go("Cart")}){Icon(Icons.Default.ShoppingBag,"Cart")}
+                                    }
                                 }
-                            }}
+                                if(category!="All")item{
+                                    Choices(listOf("All")+list.map{it.str("name")}.distinct(),type){type=it}
+                                }
+                                browse(vm,list.filter{type=="All"||it.str("name")==type},home,region,::choose,::open)
+                            }
+                            page=="Addresses" -> addresses(vm,vm.addressReturn)
+                            page=="Cart" -> basket(vm,cart,selected,::open)
+                            page=="Checkout" -> checkout(vm)
+                            page=="Orders" -> orderHistory(vm)
+                            page=="Account" -> account(vm,::go)
+                            page=="Help" -> support(vm,::go)
+                            page=="Updates" -> {
+                                if(d.rows("notices").isEmpty())item{Text("Order updates will appear here.")}
+                                items(d.rows("notices")){n->Panel{
+                                    Heading(n.str("status").replace('_',' '))
+                                    Small(n.str("created").take(16).replace('T',' ')+" UTC")
+                                    Action("View details"){
+                                        val id=n.str("purchase")
+                                        if(n.str("status").startsWith("Support"))go("Help")
+                                        else if(id.isNotEmpty() && d.rows("orders").any{it.id==id&&it.yes("mine")}){go("Orders");vm.orderId=id}
+                                        else go(if(d.yes("admin")&&(id.isNotEmpty()||n.str("status").contains("requested")))"Admin" else "Seller")
+                                    }
+                                }}
+                            }
+                            page=="Manage orders"&&d.yes("admin") -> purchases(vm,d.rows("orders"),true)
+                            page=="Farm orders" -> purchases(vm,d.rows("orders").filter{it.str("seller")==uid},true)
+                            page=="Admin"||page=="Seller" -> manage(vm,page=="Admin"){photoId=it;photo.launch("image/*")}
                         }
-                        "Addresses" -> addresses(vm,addressReturn)
-                        "Cart" -> basket(vm,cart,selected)
-                        "Orders" -> purchases(vm,d.rows("orders").filter{it.yes("mine")},false)
-                        "Seller","Admin" -> manage(vm,page=="Admin"){photoId=it;photo.launch("image/*")}
                     }
                 }
             }
@@ -234,19 +302,25 @@ private fun LazyListScope.addresses(vm:MarketplaceViewModel,returnTo:String){
         val profile=vm.data.obj("profile")
         var edit by remember { mutableStateOf(empty) }
         val addresses=vm.data.rows("addresses")
-        Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+        var form by remember{mutableStateOf(addresses.isEmpty())}
+        var remove by remember{mutableStateOf("")}
+        if(remove!="")AlertDialog(onDismissRequest={remove=""},title={Text("Remove address?")},confirmButton={TextButton({vm.run("delete_address",fields("id" to remove));remove=""}){Text("Remove")}},dismissButton={TextButton({remove=""}){Text("Keep")}})
+        if(!form)Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Action("Add address"){edit=empty;form=true}
         addresses.forEach { a->
             Panel {
-                Text(a.address())
-                if(a.yes("selected"))Heading("Selected") else Action("Deliver here"){vm.run("select_address",fields("id" to a.id),returnTo)}
+                Heading(a.str("recipient"))
+                Text(a.str("line")+", "+a.str("district")+" · "+a.str("pin"))
+                Small(a.str("phone")+" · "+a.str("state"))
+                if(a.yes("selected"))BadgeText("Selected") else Action("Deliver here"){vm.run("select_address",fields("id" to a.id),returnTo)}
                 Row {
-                    TextButton({edit=a}){Text("Edit")}
-                    TextButton({vm.run("delete_address",fields("id" to a.id))}){Text("Remove")}
+                    TextButton({edit=a;form=true}){Text("Edit")}
+                    TextButton({remove=a.id}){Text("Remove")}
                 }
             }
         }
         }
-        key(edit){
+        if(form)key(edit){
             Panel{
                 Heading(if(edit.isEmpty())"New delivery address" else "Edit address")
                 val keys=listOf("recipient","phone","line","district","state","pin")
@@ -261,7 +335,7 @@ private fun LazyListScope.addresses(vm:MarketplaceViewModel,returnTo:String){
                     if(same!=null)vm.run("select_address",fields("id" to same.id),returnTo)
                     else vm.run("address",fields("id" to edit.id.ifEmpty{null},*values.map{it.key to it.value.trim()}.toTypedArray()),returnTo)
                 }
-                if(edit.isNotEmpty())TextButton({edit=empty}){Text("Cancel edit")}
+                if(addresses.isNotEmpty())TextButton({edit=empty;form=false}){Text("Cancel")}
             }
         }
     }

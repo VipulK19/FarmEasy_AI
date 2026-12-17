@@ -42,7 +42,7 @@ fun FarmEasyNavGraph(
 
     val bottomNavRoutes = setOf(
         Screen.Home.route,
-        Screen.Chatbot.route,
+        Screen.Marketplace.route,
         Screen.FarmList.route,
         Screen.Services.route,
         Screen.Profile.route
@@ -77,7 +77,7 @@ fun FarmEasyNavGraph(
     Scaffold(
         modifier = Modifier.imePadding(),
         bottomBar = {
-            if (currentRoute in bottomNavRoutes) {
+            if ((currentRoute in bottomNavRoutes && currentRoute != Screen.Marketplace.route) || currentRoute == Screen.Chatbot.route) {
                 FarmEasyBottomNavigation(currentRoute, ::navigate)
             }
         }
@@ -212,7 +212,7 @@ fun FarmEasyNavGraph(
                     // Marketplace
                     composable(Screen.Marketplace.route) {
                         val viewModel: MarketplaceViewModel = viewModel(factory = factory)
-                        MarketplaceScreen(viewModel) { navController.popBackStack() }
+                        MarketplaceScreen(viewModel, appBar = { FarmEasyBottomNavigation(currentRoute, ::navigate) }) { navController.popBackStack() }
                     }
 
                     // Weather

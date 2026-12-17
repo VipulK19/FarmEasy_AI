@@ -40,8 +40,8 @@ class StoreLayoutTest {
         fun waitText(t:String){
             ui.waitUntil(15000){ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()}
         }
-        waitText("Admin")
-        ui.onNodeWithText("Admin").performClick()
+        ui.waitUntil(15000){ui.onAllNodesWithContentDescription("Admin").fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithContentDescription("Admin").performClick()
         ui.onNodeWithText("Approve supplier").assertIsNotEnabled()
         ui.onNodeWithText("Reject application").assertIsNotEnabled()
         ui.onNodeWithText("View private document").performScrollTo().performClick()

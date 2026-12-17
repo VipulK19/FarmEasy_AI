@@ -83,7 +83,7 @@ fun FarmEasyBottomNavigation(
 ) {
     val items = listOf(
         BottomNavItem(Screen.Home.route, "Home", Icons.Default.Home),
-        BottomNavItem(Screen.Chatbot.route, "AI Advisor", Icons.Default.Psychology),
+        BottomNavItem(Screen.Marketplace.route, "Shop", Icons.Default.ShoppingBag),
         BottomNavItem(Screen.FarmList.route, "Farm", Icons.Default.Terrain),
         BottomNavItem(Screen.Services.route, "Services", Icons.Default.GridView),
         BottomNavItem(Screen.Profile.route, "Profile", Icons.Default.Person)

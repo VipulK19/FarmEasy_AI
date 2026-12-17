@@ -15,7 +15,7 @@ import java.util.UUID
 class FarmPilotTest {
     @Test fun farmOrder() = runBlocking {
         val mode=InstrumentationRegistry.getArguments().getString("pilot")
-        assumeTrue(mode in listOf("gatewayCheck","seedPhotos","read","cod","payment","status","cancel","refund"))
+        assumeTrue(mode in listOf("fulfill","gatewayCheck","seedPhotos","read","cod","payment","status","cancel","refund"))
         val runner=InstrumentationRegistry.getInstrumentation()
         val app=runner.targetContext.applicationContext as FarmEasyApplication
         fun report(msg:String)=runner.sendStatus(0,Bundle().apply { putString("stream","\n$msg\n") })
@@ -48,10 +48,19 @@ class FarmPilotTest {
             return@runBlocking
         }
         if(mode=="read")return@runBlocking
-        if(mode in listOf("cancel","status","refund")){
+        if(mode in listOf("fulfill","cancel","status","refund")){
             val expected=InstrumentationRegistry.getArguments().getString("pilotOrder")
             val o=d.rows("orders").single{it.id==expected && it.yes("mine") && it.yes("demo") && it.str("method")=="online" && it.yes("pickup")}
             check(expected==o.id)
+            if(mode=="fulfill"){
+                check(d.yes("admin") && o.str("status")=="confirmed" && o.num("total")==3200L)
+                check(o.rows("payments").any{it.id==o.str("paid") && it.str("status")=="captured"})
+                val steps=listOf("accepted","packed","ready","delivered")
+                for(step in steps) call("transition","id" to o.id,"target" to step,"note" to "Demo pickup only")
+                val order=call("snapshot").rows("orders").single{it.id==expected}
+                check(order.rows("tracking").takeLast(4).map{it.str("status")}==steps)
+                report("Demo fulfillment timeline verified")
+            }
             if(mode=="cancel" && o.str("status") in listOf("pending","confirmed"))call("transition","id" to o.id,"target" to "cancelled")
             if(mode=="refund" && o.str("status")=="cancelled")call("refund","id" to o.id,"payment" to o.str("paid"))
             val latest=call("snapshot").rows("orders").first{it.id==o.id}

@@ -27,7 +27,7 @@ internal object OrderUpdates {
             put("ref","1")
             putJsonObject("payload"){
                 put("access_token",token)
-                putJsonObject("config"){ putJsonArray("postgres_changes"){add(change)} }
+                putJsonObject("config"){ putJsonArray("postgres_changes"){add(change);add(buildJsonObject { put("event","*");put("schema","public");put("table","shop_availability") })} }
             }
         }
         val listener=object:WebSocketListener(){

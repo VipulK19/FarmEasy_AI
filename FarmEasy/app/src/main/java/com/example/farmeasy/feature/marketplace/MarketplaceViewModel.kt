@@ -52,15 +52,21 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
     var coupon by mutableStateOf("")
     var pickup by mutableStateOf(false)
     var buyerType by mutableStateOf("Household")
+    var orderId by mutableStateOf("")
+    var addressReturn by mutableStateOf("Shop")
     var liveUpdate by mutableStateOf("")
     suspend fun watchOrders() {
         service.changes().collect {
             while (busy) delay(250)
+            val beforeData=data
             val before=data.rows("notices").firstOrNull()?.id
             try {
                 val latest=service.request(fields("op" to "snapshot"))
-                if (!busy && before!=latest.rows("notices").firstOrNull()?.id) {
-                    data=latest
+                while(busy) delay(250)
+                val snapshot=if(beforeData===data)latest else service.request(fields("op" to "snapshot"))
+                if(!busy){
+                    data=snapshot
+                    if(before!=snapshot.rows("notices").firstOrNull()?.id)
                     liveUpdate="Update • "+latest.rows("notices").firstOrNull()?.str("status").orEmpty().replace('_',' ')
                 }
             } catch(e:CancellationException) { throw e } catch(_:Exception) { liveUpdate="Refresh for the latest orders" }
@@ -69,7 +75,10 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
     private var requestId = ""
     init { run("snapshot") }
 
-    fun go(next:String) { documentUrl="";page=next; message=""; quote=empty; liveUpdate="" }
+    fun go(next:String) {
+        if(next=="Addresses")addressReturn=page
+        if(next=="Orders")orderId=""
+        documentUrl="";page=next; message=""; quote=empty; liveUpdate="" }
 
     fun run(op:String, args:RowData=empty, next:String?=null, photo:Pair<Context,Uri>?=null) {
         if (busy) return
@@ -93,16 +102,20 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                 if(op=="document"){ documentId=args.id;documentUrl=result.str("url");return@launch }
                 if (op=="quote") {
                     quote=result
+                    page="Checkout"
                     requestId=UUID.randomUUID().toString()
                     return@launch
                 }
+                if(page=="Checkout" && op=="snapshot") page="Cart"
                 quote=empty
-                if (op=="pay") { launchPayment=result; return@launch }
+                if (op=="pay") { orderId=args.id;launchPayment=result; return@launch }
                 if (op=="place") {
+                    orderId=result.id
                     page="Orders"
                     coupon=""
                     message=if (args.str("method")=="cod") "COD order confirmed" else "Order reserved. Complete payment within 15 minutes."
                 } else {
+                    if(op in listOf("abort","verify","sync"))orderId=args.id
                     if (next!=null) page=next
                     message=when(op){
                         "snapshot" -> ""
@@ -119,7 +132,7 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
             } catch(e:CancellationException) { throw e }
             catch(e:Exception) {
                 quote=empty
-                if(op in listOf("place","verify","abort","pay")) page="Orders"
+                if(op in listOf("place","verify","abort","pay")) page="Orders" else if(page=="Checkout")page="Cart"
                 message=(e as? ShopError)?.message ?: "Couldn’t confirm. Refresh and check orders before retrying."
             } finally { busy=false }
         }

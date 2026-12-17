@@ -13,7 +13,7 @@ export async function signed(secret:string,data:Uint8Array,signature:string) {
   const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
   return crypto.subtle.verify("HMAC",key,Uint8Array.from(signature.match(/../g)!,x=>parseInt(x,16)),data);
 }
-const publicOps=new Set(["register","approval","farm","retire_demo","address","select_address","delete_address","zone","remove_zone",
+const publicOps=new Set(["support","respond","register","approval","farm","retire_demo","address","select_address","delete_address","zone","remove_zone",
  "coupon","remove_coupon","product","archive","wish","cart","review","retry","transition","quote","place","remove_image"]);
 const ref=(v:unknown,prefix:string)=>{
   if(typeof v!=="string"||!new RegExp("^"+prefix+"_[A-Za-z0-9]+$").test(v)) throw new Fault("Invalid reference");

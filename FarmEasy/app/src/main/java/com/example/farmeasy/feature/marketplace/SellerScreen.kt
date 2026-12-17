@@ -16,6 +16,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
     if(admin)item {
         Heading("Supplier applications · "+pending.size+" pending")
         if(pending.isEmpty())Text("No applications waiting for review.")
+        Action("Support inbox · "+d.rows("support").count{it.str("answer").isBlank()}+" open"){vm.go("Help")}
     }
     if(!admin && own.str("status") !in listOf("approved","suspended")){
         item {
@@ -89,6 +90,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
     val payments=orders.flatMap{it.rows("payments")}
     item {
         Panel {
+            Action("Fulfillment and transactions · "+orders.size){vm.go(if(admin)"Manage orders" else "Farm orders")}
             Heading("Test sales • ${orders.size} orders")
             Text("Captured less completed refunds "+money(payments.filter{it.str("status")=="captured"}.sumOf{it.num("amount")}))
             Text("Refunded "+money(payments.filter{it.str("status")=="refunded"}.sumOf{it.num("amount")}))
@@ -215,6 +217,5 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             }
         }
     }
-    item {Heading("Fulfillment and transactions")}
-    purchases(vm,orders,true)
+
 }
