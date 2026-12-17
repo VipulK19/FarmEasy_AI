@@ -17,6 +17,7 @@ internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,sel
         fun change(n:Long){vm.run("cart",fields("id" to p.id,"qty" to n))}
         val qty=p.num("qty")
         Panel {
+            ProduceImage(p.valuesOf("images").firstOrNull().orEmpty(),p.str("name"),80)
             Heading(p.str("name")+" × "+qty+" "+p.str("unit")+"   "+money(p.rate(qty)*qty))
             Text(money(p.rate(qty))+" / "+p.str("unit")+if(p.yes("demo"))" • Demo" else "")
             if(p.num("bulk_price")>0)Text("From "+p.str("bulk_min")+" units • "+money(p.num("bulk_price"))+" each")

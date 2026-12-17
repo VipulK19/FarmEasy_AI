@@ -7,16 +7,34 @@ try {
 await pg.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create function auth.uid() returns uuid language sql as 'select null::uuid';create table auth.users(id uuid primary key);create table public.farmers(id uuid primary key,name text,pin_code text,district text,state text,locality text);`)
 await pg.exec(readFileSync(new URL('../migrations/20261216131443_marketplace.sql',import.meta.url),'utf8').split('-- Supabase infrastructure')[0])
 await pg.exec(readFileSync(new URL('../migrations/20261216134150_direct_farms.sql',import.meta.url),'utf8').split('-- Hosted Realtime only')[0])
+await pg.exec(readFileSync(new URL('../migrations/20261217063840_supplier_storefront.sql',import.meta.url),'utf8').split('-- Hosted storage')[0])
 const [a,s,u,v]=Array.from({length:4},()=>crypto.randomUUID())
 await pg.exec(`insert into auth.users values ('${a}'),('${s}'),('${u}'),('${v}');insert into public.farmers(id) select id from auth.users;insert into shop.admins values ('${a}');`)
 const run=async (id,op,d={})=>(await pg.query('select public.shop_command($1,$2,$3) as result',[id,op,JSON.stringify(d)])).rows[0].result
 const snap=()=>run(u,'snapshot')
 const address={name:'Test seller',district:'Pune',state:'Maharashtra',pin:'411001',recipient:'Test buyer',phone:'9000000000',line:'Test road'}
+await assert.rejects(run(s,'register',address))
+const path=s+'/'+crypto.randomUUID()+'.jpg'
+await run(s,'proof',{path})
 await run(s,'register',address)
-const approval={id:s,target:'approved'}
+const revision=async()=> (await run(a,'snapshot')).applications[0].revision
+const approval={id:s,target:'approved',revision:await revision()}
+assert.equal((await run(a,'document',{id:s})).path,path)
+await assert.rejects(run(u,'document',{id:s}))
+assert.equal((await snap()).applications,null)
+await assert.rejects(run(a,'approval',{...approval,target:'rejected'}))
+await run(a,'approval',{...approval,target:'rejected',reason:'Please update address'})
+assert.equal((await run(s,'snapshot')).applications[0].reason,'Please update address')
+await run(s,'register',{...address,kind:'Supplier'})
+await assert.rejects(run(a,'approval',approval))
+approval.revision=await revision()
 await assert.rejects(run(s,'approval',approval))
 await assert.rejects(run(s,'zone',{...address,fee:500,cod:true}))
 await run(a,'approval',approval)
+await run(a,'approval',{id:s,target:'suspended'})
+await assert.rejects(run(s,'register',address))
+await run(a,'approval',approval)
+assert.ok((await run(s,'snapshot')).notices.some(n=>n.status==='Application approved'))
 await run(s,'zone',{...address,fee:500,cod:false})
 await run(s,'coupon',{code:'SAVE',amount:100})
 const product={name:'Test item',unit:'pack',description:'test only',category:'Seeds',price:2000,discount:300,stock:3}

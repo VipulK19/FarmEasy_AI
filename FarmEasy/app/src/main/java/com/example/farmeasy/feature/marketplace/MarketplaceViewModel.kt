@@ -42,6 +42,8 @@ internal fun fields(vararg args: Pair<String,Any?>) = buildJsonObject {
 class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewModel() {
     var data by mutableStateOf(empty)
         private set
+    var documentId by mutableStateOf("")
+    var documentUrl by mutableStateOf("")
     var page by mutableStateOf("Shop")
     var quote by mutableStateOf(empty)
     var launchPayment by mutableStateOf(empty)
@@ -59,7 +61,7 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                 val latest=service.request(fields("op" to "snapshot"))
                 if (!busy && before!=latest.rows("notices").firstOrNull()?.id) {
                     data=latest
-                    liveUpdate="Order update • "+latest.rows("notices").firstOrNull()?.str("status").orEmpty().replace('_',' ')
+                    liveUpdate="Update • "+latest.rows("notices").firstOrNull()?.str("status").orEmpty().replace('_',' ')
                 }
             } catch(e:CancellationException) { throw e } catch(_:Exception) { liveUpdate="Refresh for the latest orders" }
         }
@@ -67,10 +69,11 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
     private var requestId = ""
     init { run("snapshot") }
 
-    fun go(next:String) { page=next; message=""; quote=empty; liveUpdate="" }
+    fun go(next:String) { documentUrl="";page=next; message=""; quote=empty; liveUpdate="" }
 
     fun run(op:String, args:RowData=empty, next:String?=null, photo:Pair<Context,Uri>?=null) {
         if (busy) return
+        if(op!="document")documentUrl=""
         busy=true
         message=""
         viewModelScope.launch {
@@ -87,6 +90,7 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                 }
                 val image = photo?.let { withContext(Dispatchers.IO) { jpeg(it.first,it.second) } }
                 val result = service.request(payload,image)
+                if(op=="document"){ documentId=args.id;documentUrl=result.str("url");return@launch }
                 if (op=="quote") {
                     quote=result
                     requestId=UUID.randomUUID().toString()
@@ -105,6 +109,7 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                         "verify","sync","abort" -> "Order status • "+result.str("status").replace('_',' ')
                         "register" -> "Application submitted for review"
                         "refund" -> "Check refund status below"
+                        "cart","wish" -> ""
                         else -> "Updated"
                     }
                 }

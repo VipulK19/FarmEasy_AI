@@ -1,6 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
 import androidx.compose.foundation.layout.*
+import coil.compose.SubcomposeAsyncImageContent
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -8,26 +9,81 @@ import androidx.compose.runtime.*
 internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(String)->Unit) {
     val d=vm.data
     val uid=d.str("uid")
-    val sellers=d.rows("sellers").filter{admin||it.id==uid}
-    if(sellers.isEmpty()) {
+    val sellers=d.rows("sellers").filter{admin||it.id==uid}.sortedBy{when{it.str("status")=="pending"->0;it.yes("demo")->2;else->1}}
+    val applications=d.rows("applications").associateBy{it.str("applicant")}
+    val own=sellers.firstOrNull{it.id==uid}?:empty
+    val pending=sellers.filter{it.str("status")=="pending"}
+    if(admin)item {
+        Heading("Supplier applications · "+pending.size+" pending")
+        if(pending.isEmpty())Text("No applications waiting for review.")
+    }
+    if(!admin && own.str("status") !in listOf("approved","suspended")){
         item {
-            if(admin)Text("No seller applications yet.") else Panel {
-                val profile=d.obj("profile")
-                var name by remember { mutableStateOf("") }
-                var state by remember { mutableStateOf(profile.str("state")) }
-                var district by remember { mutableStateOf(profile.str("district")) }
-                var bio by remember{mutableStateOf("")}
-                Heading("Apply as a farmer")
-                Field("About your farm and produce",bio){bio=it}
-                Field("Public business name",name){name=it}
-                Field("District",district){district=it}
-                Field("State",state){state=it}
-                Action("Submit for approval",listOf(name,state,district).all{it.trim().length>1}){
-                    vm.run("register",fields("bio" to bio,"name" to name,"state" to state,"district" to district))
+            val proof=applications[uid]
+            val profile=d.obj("profile")
+            val waiting=own.str("status")=="pending" && proof!=null
+            Panel{
+                Heading(if(waiting)"Awaiting review" else if(own.isEmpty())"Sell with FarmEasy" else "Update application")
+                if(own.str("status")=="rejected")Text("Rejected · "+proof?.str("reason"))
+                if(waiting)Text(own.str("name")+" · We’ll post the decision in Updates.")
+                else {
+                    var kind by remember{mutableStateOf(own.str("kind").ifBlank{"Farmer"})}
+                    var name by remember{mutableStateOf(own.str("name"))}
+                    var district by remember{mutableStateOf(own.str("district").ifBlank{profile.str("district")})}
+                    var state by remember{mutableStateOf(own.str("state").ifBlank{profile.str("state")})}
+                    var bio by remember{mutableStateOf(own.str("bio"))}
+                    Choices(listOf("Farmer","Supplier"),kind){kind=it}
+                    Field("Public business name",name){name=it.take(100)}
+                    Field("District",district){district=it.take(80)}
+                    Field("State",state){state=it.take(80)}
+                    Field("What do you grow or supply?",bio){bio=it.take(450)}
+                    Text("Upload one photo of farm or business proof for private review. Cover personal ID and bank numbers. Use sample documents in test mode.")
+                    Action(if(proof==null)"Upload proof" else "Replace proof",!vm.busy){photo("supplier-proof")}
+                    Action(if(own.isEmpty())"Submit for approval" else "Resubmit",!vm.busy&&proof!=null&&listOf(name,state,district).all{it.trim().length>=2}){
+                        vm.run("register",fields("name" to name,"district" to district,"state" to state,"bio" to bio,"kind" to kind))
+                    }
                 }
             }
         }
-        if(!admin)return
+        return
+    }
+    if(admin)items(pending,key={it.id}){seller->
+        val app=applications[seller.id]
+        Panel{
+            Heading(seller.str("name"))
+            Text(seller.str("kind")+" · "+seller.str("district")+", "+seller.str("state"))
+            Text(seller.str("bio"))
+            Text("Account "+seller.id)
+            if(seller.id==uid)Text("Another administrator must review your application.")
+            else key(app?.str("revision")){
+                var reason by remember { mutableStateOf("") }
+                var reviewed by remember { mutableStateOf(false) }
+                val args=fields("id" to seller.id,"revision" to app?.str("revision"))
+                if(app!=null){
+                    Action("View private document",!vm.busy){vm.run("document",args)}
+                    if(vm.documentId==seller.id && vm.documentUrl.isNotBlank()){
+                        val context=androidx.compose.ui.platform.LocalContext.current
+                        coil.compose.SubcomposeAsyncImage(
+                            model=coil.request.ImageRequest.Builder(context).data(vm.documentUrl)
+                                .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).build(),
+                            contentDescription="Application proof",
+                            modifier=androidx.compose.ui.Modifier.fillMaxWidth(),
+                            loading={CircularProgressIndicator()},error={Text("Reload document to retry.")},
+                            success={ val imageScope=this; Column {
+                                imageScope.SubcomposeAsyncImageContent()
+                                FilterChip(reviewed,{reviewed=!reviewed},{Text("I verified this document")})
+                            } })
+                    }
+                    Action("Approve supplier",reviewed&&!vm.busy){
+                        vm.run("approval",fields("id" to seller.id,"revision" to app.str("revision"),"target" to "approved"))
+                    }
+                }else Text("Missing proof. Request a new submission.")
+                Field("Reason if rejecting",reason){reason=it.take(300)}
+                Action("Reject application",reason.trim().length>=4&&!vm.busy){
+                    vm.run("approval",fields("id" to seller.id,"revision" to app?.str("revision"),"target" to "rejected","reason" to reason.trim()))
+                }
+            }
+        }
     }
     val orders=d.rows("orders").filter{admin || it.str("seller")==uid}
     val payments=orders.flatMap{it.rows("payments")}
@@ -46,7 +102,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             }
         }
     }
-    items(sellers,key={it.id}){seller->
+    items(sellers.filter{it.str("status")!="pending"},key={it.id}){seller->
         val id=seller.id
         var expanded by remember{mutableStateOf(!admin)}
         Panel {
@@ -55,7 +111,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             Text(seller.str("district")+", "+seller.str("state"))
             if(admin){
                 Text("Seller ID "+id)
-                if(id!=uid){
+                if(id!=uid && seller.str("status")!="rejected"){
                     val target=if(seller.str("status")=="approved")"suspended" else "approved"
                     Action(if(target=="approved"&&seller.yes("demo"))"Restore demo account" else if(target=="approved")"Approve verified seller" else "Suspend seller"){
                         vm.run("approval",fields("id" to id,"target" to target))
@@ -149,6 +205,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             Action("Edit or relist"){edit=p}
                             Action("Upload product image",p.valuesOf("images").size<6){photo(p.id)}
                             p.valuesOf("images").forEachIndexed{i,path->
+                                ProduceImage(path,p.str("name"))
                                 TextButton({vm.run("remove_image",fields("id" to p.id,"path" to path))}){Text("Remove image ${i+1}")}
                             }
                             if(p.yes("active")) TextButton({vm.run("archive",fields("id" to p.id))}){Text("Delete listing")}

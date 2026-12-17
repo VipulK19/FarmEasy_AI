@@ -107,17 +107,37 @@ export async function handle(req:Request){
   if(!uid)throw new Fault("Sign in required",401);
   if(req.headers.get("content-type")==="image/jpeg"){
     const id=req.headers.get("x-product");
-    await rpc(uid,"image_check",{id});
+    const seed=id?.match(/^produce\/([1-9]|[12][0-9]|3[0-6])\.jpg$/);
+    const proof=id==="supplier-proof";
+    if(seed){
+      if(!(await rpc(uid,"snapshot")).admin)throw new Fault("Admin required",403);
+    }else if(proof)await rpc(uid,"proof_check");
+    else await rpc(uid,"image_check",{id});
     const bytes=await read(req,1500000);
     if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes.at(-2)!==255||bytes.at(-1)!==217)throw new Fault("Choose a JPEG");
-    const path=crypto.randomUUID()+".jpg";
-    const upload=await call(base+"/storage/v1/object/shop-images/"+path,{method:"POST",headers:{...headers,"Content-Type":"image/jpeg"},body:bytes});
+    const path=seed?seed[0]:(proof?uid+"/":"")+crypto.randomUUID()+".jpg";
+    const bucket=proof?"supplier-proof":"shop-images";
+    const upload=await call(base+"/storage/v1/object/"+bucket+"/"+path,{method:"POST",headers:{...headers,"Content-Type":"image/jpeg","cache-control":proof?"0":"86400",...(seed?{"x-upsert":"true"}:{})},body:bytes});
     if(!upload.ok)throw new Fault("Image upload failed",503);
-    return reply(await rpc(uid,"image",{id,path}));
+    if(seed)return reply({path});
+    try{return reply(await rpc(uid,proof?"proof":"image",proof?{path}:{id,path}));}
+    catch(err){
+      if(err instanceof Fault && err.status<500)
+        await call(base+"/storage/v1/object/"+bucket,{method:"DELETE",headers,body:JSON.stringify({prefixes:[path]})});
+      throw err;
+    }
   }
   const d=JSON.parse(new TextDecoder().decode(await read(req,64000)));
   const op=d.op;
   if(op==="snapshot")return reply({...await rpc(uid,op),uid,online:ready,route:ready&&env("RAZORPAY_ROUTE_TEST")==="enabled"});
+  if(op==="document"){
+    const {path}=await rpc(uid,"document",{id:d.id});
+    const signed=await call(base+"/storage/v1/object/sign/supplier-proof/"+path,{method:"POST",headers,body:JSON.stringify({expiresIn:120})});
+    if(!signed.ok)throw new Fault("Document unavailable",404);
+    const {signedURL}=await signed.json();
+    if(!signedURL?.startsWith("/object/sign/supplier-proof/"))throw new Fault("Document unavailable",404);
+    return reply({url:base+"/storage/v1"+signedURL});
+  }
   if(op==="route"){
     if(!ready||env("RAZORPAY_ROUTE_TEST")!=="enabled")throw new Fault("Route test configuration required",409);
     // Only approved, delivered, non-demo purchases outside the return window qualify.
