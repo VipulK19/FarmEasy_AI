@@ -17,6 +17,7 @@ test.beforeEach(()=>{
    if(url.endsWith('/auth/v1/user'))return Response.json({id:'customer'})
    if(url.endsWith('shop_command')){
       ops.push(body)
+      if(body.op==='refund_claim')return Response.json({claimed:true})
       if(body.op==='refund_info')return Response.json({payment:'pay_1',id:'unique-uuid',amount:3100})
       if(body.op==='bind')order.gateway=body.d.gateway
       return Response.json(order)
@@ -26,7 +27,9 @@ test.beforeEach(()=>{
      assert.equal(body.receipt,'id1')
      return Response.json({...body,id:'order_1'})
    }
+   if(url.endsWith('/refunds'))return Response.json({items:[]})
    if(url.endsWith('/refund')){
+     assert.equal(body.amount,3100)
      headers=init.headers
      return Response.json({id:'rfnd_1',amount:3100,payment_id:'pay_1',currency:'INR',status:'processed'})
    }
@@ -70,14 +73,60 @@ test('aborted attempt reconciles before releasing',async()=>{
  await run({op:'abort',id:'id1'})
  assert.deepEqual(ops.map(x=>x.op),['pay_info','abort','sync'])
 })
-test('full refund uses server-issued stable idempotency key',async()=>{
+test('full refund requires a one-time server claim',async()=>{
  await run({op:'refund',payment:'pay_1',amount:1})
- assert.equal(headers['X-Refund-Idempotency'],'unique-uuid')
+ assert.equal(ops.at(-2).op,'refund_claim')
  assert.equal(ops.at(-1).d.target,'processed')
+})
+test('recovers missing refund webhook without a second POST',async()=>{
+ const base=globalThis.fetch
+ let posts=0
+ globalThis.fetch=async(url,init)=>{
+   if(url.endsWith('/refunds'))return Response.json({items:[{id:'rfnd_1',amount:3100,payment_id:'pay_1',currency:'INR',status:'processed'}]})
+   if(url.endsWith('/refund'))posts++
+   return base(url,init)
+ }
+ assert.equal((await run({op:'refund',payment:'pay_1'})).status,200)
+ assert.equal(posts,0)
+ assert.equal(ops.at(-1).d.target,'processed')
+})
+test('explicit validation rejection releases claim but timeout does not',async()=>{
+ const base=globalThis.fetch
+ for(const code of [400,504]){
+   globalThis.fetch=async(url,init)=>url.endsWith('/refund')?
+     Response.json({error:{description:'invalid request sent'}},{status:code}):base(url,init)
+   assert.equal((await run({op:'refund',payment:'pay_1'})).status,409)
+   assert.equal(ops.at(-1).op,code===400?'refund_rejected':'refund_claim')
+ }
 })
 test('live keys cannot open checkout',async()=>{
  config.RAZORPAY_KEY_ID='rzp_live_invalid'
  order.gateway=null
  assert.equal((await run({op:'pay',id:'id1'})).status,503)
  config.RAZORPAY_KEY_ID='rzp_test_fixture'
+})
+test("Route dispatch is gated and a retry only reconciles the same transfer",async()=>{
+ const payload={op:'route',id:'id1'}
+ assert.equal((await run(payload)).status,409)
+ config.RAZORPAY_ROUTE_TEST='enabled'
+ const original=globalThis.fetch
+ let posts=0,leases=0
+ globalThis.fetch=async(url,init)=>{
+   const body=JSON.parse(init.body||'{}')
+   if(body.op==='route_start')return Response.json({fresh:leases++===0,linked:'acc_1',amount:3100,payment:'pay_1'})
+   if(url.endsWith('/transfers')){
+      if(init.method==='POST'){
+        posts++
+        assert.equal(body.transfers[0].amount,3100)
+        assert.equal(body.transfers[0].account,'acc_1')
+      }
+      return Response.json({items:[{source:'pay_1',recipient:'acc_1',currency:'INR',amount:3100,
+        notes:{farmeasy_order:'id1'},id:'trf_1',status:'processed',settlement_status:'settled'}]})
+   }
+   return original(url,init)
+ }
+ config.RAZORPAY_KEY_ID='rzp_test_fixture'
+ for(let i=0;i<2;i++)assert.equal((await (await run(payload)).json()).state,'settled')
+ assert.equal(posts,1)
+ delete config.RAZORPAY_ROUTE_TEST
 })

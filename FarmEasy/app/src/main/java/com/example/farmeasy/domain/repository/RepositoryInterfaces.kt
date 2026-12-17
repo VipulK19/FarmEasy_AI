@@ -55,6 +55,7 @@ interface DealerRepository {
 }
 
 interface MarketplaceRepository {
+    fun changes(): Flow<Unit> = kotlinx.coroutines.flow.emptyFlow()
     suspend fun request(data: kotlinx.serialization.json.JsonObject, image: ByteArray? = null): kotlinx.serialization.json.JsonObject
 }
 

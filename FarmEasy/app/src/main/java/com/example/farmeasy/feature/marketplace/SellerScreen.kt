@@ -16,12 +16,14 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                 var name by remember { mutableStateOf("") }
                 var state by remember { mutableStateOf(profile.str("state")) }
                 var district by remember { mutableStateOf(profile.str("district")) }
-                Heading("Apply to sell")
+                var bio by remember{mutableStateOf("")}
+                Heading("Apply as a farmer")
+                Field("About your farm and produce",bio){bio=it}
                 Field("Public business name",name){name=it}
                 Field("District",district){district=it}
                 Field("State",state){state=it}
                 Action("Submit for approval",listOf(name,state,district).all{it.trim().length>1}){
-                    vm.run("register",fields("name" to name,"state" to state,"district" to district))
+                    vm.run("register",fields("bio" to bio,"name" to name,"state" to state,"district" to district))
                 }
             }
         }
@@ -34,7 +36,14 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             Heading("Test sales • ${orders.size} orders")
             Text("Captured less completed refunds "+money(payments.filter{it.str("status")=="captured"}.sumOf{it.num("amount")}))
             Text("Refunded "+money(payments.filter{it.str("status")=="refunded"}.sumOf{it.num("amount")}))
-            Text("Refresh to load new orders and transactions.")
+            val earned=orders.filter{it.str("status")=="delivered" && it.str("paid").isNotBlank() && !it.yes("demo")}.sumOf{it.num("total")-it.num("platform_fee")}
+            Text("Non-demo delivered proceeds • "+money(earned))
+            Text("Test payments only. Platform fee ₹0. No live payouts.")
+            if(admin && sellers.any{it.yes("demo") && it.str("status")=="approved"}){
+                var retire by remember{mutableStateOf(false)}
+                Action("Hide all demo farms"){retire=true}
+                if(retire) AlertDialog(onDismissRequest={retire=false},title={Text("Suspend demo accounts and archive their listings?")},confirmButton={TextButton({retire=false;vm.run("retire_demo")}){Text("Hide demos")}},dismissButton={TextButton({retire=false}){Text("Keep")}})
+            }
         }
     }
     items(sellers,key={it.id}){seller->
@@ -42,12 +51,13 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
         var expanded by remember{mutableStateOf(!admin)}
         Panel {
             Heading(seller.str("name")+" • "+seller.str("status"))
+            Text(seller.str("bio"))
             Text(seller.str("district")+", "+seller.str("state"))
             if(admin){
                 Text("Seller ID "+id)
                 if(id!=uid){
                     val target=if(seller.str("status")=="approved")"suspended" else "approved"
-                    Action(if(target=="approved")"Approve verified seller" else "Suspend seller"){
+                    Action(if(target=="approved"&&seller.yes("demo"))"Restore demo account" else if(target=="approved")"Approve verified seller" else "Suspend seller"){
                         vm.run("approval",fields("id" to id,"target" to target))
                     }
                 }
@@ -55,8 +65,17 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             }
             if(expanded && seller.str("status")=="approved"){
                 var tab by remember{mutableStateOf("Listings")}
-                Choices(listOf("Listings","Delivery","Coupons"),tab){tab=it}
+                Choices(listOf("Listings","Farm","Delivery","Coupons"),tab){tab=it}
                 when(tab){
+                    "Farm" -> {
+                        var bio by remember{mutableStateOf(seller.str("bio"))}
+                        var pickup by remember{mutableStateOf(seller.str("pickup"))}
+                        var cash by remember{mutableStateOf(seller.yes("pickup_cod"))}
+                        Field("Public farm profile",bio){bio=it}
+                        Field("Public pickup point and hours • blank to disable",pickup){pickup=it}
+                        FilterChip(cash,{cash=!cash},{Text("Accept cash at pickup")})
+                        Action("Save farm"){vm.run("farm",fields("seller" to id,"bio" to bio,"pickup" to pickup,"pickup_cod" to cash))}
+                    }
                     "Delivery" -> {
                         var pin by remember{mutableStateOf("")}
                         var fee by remember{mutableStateOf("0")}
@@ -98,13 +117,27 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             keys.zip(listOf("Product name","Pack size or unit","Description","List price ₹","Discount per unit ₹","Total stock including held")).forEach{(k,label)->
                                 Field(label,values.getValue(k)){values[k]=it}
                             }
+                            var grade by remember{mutableStateOf(p.str("grade").ifBlank{"Grade A"})}
+                            var harvested by remember{mutableStateOf(p.str("harvested"))}
+                            var freshness by remember{mutableStateOf(p.str("freshness"))}
+                            var method by remember{mutableStateOf(p.str("farming"))}
+                            var minimum by remember{mutableStateOf(p.str("bulk_min").ifBlank{"10"})}
+                            var bulk by remember{mutableStateOf(if(p.num("bulk_price")>0)money(p.num("bulk_price")).drop(1) else "")}
+                            Choices(listOf("kg","quintal","tonne","dozen","piece"),values["unit"].orEmpty()){values["unit"]=it}
+                            Choices(listOf("Grade A","Grade B","Premium","Standard"),grade){grade=it}
+                            Field("Harvest date YYYY-MM-DD",harvested){harvested=it}
+                            Field("Freshness and storage",freshness){freshness=it}
+                            Field("Growing method",method){method=it}
+                            Field("Bulk minimum quantity",minimum){minimum=it}
+                            Field("Optional bulk ₹ per unit",bulk){bulk=it}
                             val price=paise(values.getValue("price"))
                             val discount=paise(values.getValue("discount"))
                             val stock=values.getValue("stock").toIntOrNull()
-                            Action("Save listing",category.isNotBlank()&&price!=null&&discount!=null&&price-discount>=100&&stock!=null&&stock>=0){
+                            Action("Save listing",category.isNotBlank()&&price!=null&&discount!=null&&price-discount>=100&&stock!=null&&stock>=0&&(bulk.isBlank()||paise(bulk)!=null)&&(minimum.toIntOrNull()?:0)>=2){
                                 vm.run("product",fields("seller" to id,"id" to p.id.takeIf{it.isNotEmpty()},"category" to category,
                                     "name" to values["name"],"unit" to values["unit"],"description" to values["description"],
-                                    "price" to price,"discount" to discount,"stock" to stock,"previous" to p.num("stock")))
+                                    "grade" to grade,"harvested" to harvested.takeIf{it.isNotBlank()},"freshness" to freshness,"farming" to method,
+                                    "bulk_price" to paise(bulk),"bulk_min" to minimum.toInt(),"price" to price,"discount" to discount,"stock" to stock,"previous" to p.num("stock")))
                                 edit=null
                             }
                             TextButton({edit=null}){Text("Close editor")}

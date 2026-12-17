@@ -10,29 +10,46 @@ internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,sel
         item { Text("Your cart is empty."); Action("Browse products"){vm.go("Shop")} }
         return
     }
+    val farm=vm.data.rows("sellers").firstOrNull{it.id==cart.first().str("seller")} ?: empty
+    val canCollect=farm.str("pickup").isNotBlank()
     item { Text("One seller per order. Final prices and delivery are checked at checkout.") }
     items(cart,key={it.id}){p->
         fun change(n:Long){vm.run("cart",fields("id" to p.id,"qty" to n))}
         val qty=p.num("qty")
         Panel {
-            Heading(p.str("name")+" × "+qty+"   "+money(p.net()*qty))
+            Heading(p.str("name")+" × "+qty+" "+p.str("unit")+"   "+money(p.rate(qty)*qty))
+            Text(money(p.rate(qty))+" / "+p.str("unit")+if(p.yes("demo"))" • Demo" else "")
+            if(p.num("bulk_price")>0)Text("From "+p.str("bulk_min")+" units • "+money(p.num("bulk_price"))+" each")
+            var typed by remember(qty){mutableStateOf(qty.toString())}
+            Field("Quantity in "+p.str("unit"),typed){if(it.length<=5 && it.all(Char::isDigit))typed=it}
+            val n=typed.toLongOrNull()?:0
+            if(n!=qty)Action("Update quantity",n in 1..minOf(10000L,p.num("available"))){change(n)}
             if(!p.yes("listed")||qty>p.num("available")) Text("Unavailable • Reduce quantity or remove")
             Row {
                 Action("−",qty>1){change(qty-1)}
-                Action("+",qty<p.num("available")&&qty<99){change(qty+1)}
+                Action("+",qty<p.num("available")&&qty<10000){change(qty+1)}
                 TextButton({change(0)}){Text("Remove")}
             }
         }
     }
     item {
         Panel {
-            Heading("Subtotal "+money(cart.sumOf{it.net()*it.num("qty")}))
-            selected?.let { Text(it.address()) }
-            Action(if(selected==null)"Add address" else "Change address"){vm.go("Addresses")}
+            Heading("Subtotal "+money(cart.sumOf{it.rate(it.num("qty"))*it.num("qty")}))
+            Heading(farm.str("name"))
+            Choices(listOf("Household","Retailer","Restaurant","Wholesaler"),vm.buyerType){vm.buyerType=it;vm.quote=empty}
+            LaunchedEffect(canCollect){if(!canCollect)vm.pickup=false}
+            Choices(if(canCollect)listOf("Home delivery","Farm pickup") else listOf("Home delivery"),
+                if(vm.pickup)"Farm pickup" else "Home delivery"){vm.pickup=it=="Farm pickup";vm.quote=empty}
+            if(vm.pickup && canCollect)Text(farm.str("pickup")+" • Free pickup")
+            else {
+                selected?.let { Text(it.address()) }
+                Action(if(selected==null)"Add address" else "Change address"){vm.go("Addresses")}
+            }
             Field("Coupon (optional)",vm.coupon){vm.coupon=it;vm.quote=empty}
-            Action("Check price and delivery",selected!=null&&!vm.busy){vm.run("quote")}
+            Action("Check price and delivery",((selected!=null&&!vm.pickup)||(vm.pickup&&canCollect))&&!vm.busy){vm.run("quote")}
             val q=vm.quote
             if(q.isNotEmpty()){
+                Text("Platform fee "+money(q.num("platform_fee")))
                 Text("Delivery "+money(q.num("fee"))+" • Coupon −"+money(q.num("coupon")))
                 Heading("Total "+money(q.num("total")))
                 if(vm.data.yes("online")) Button({vm.run("place",fields("method" to "online"))},enabled=!vm.busy){Text("Pay with Razorpay • Test")}
@@ -51,10 +68,19 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
         val id=fields("id" to o.id)
         var note by remember(o.id,status){mutableStateOf("")}
         Panel {
+            if(o.yes("demo")) Text("DEMO • Test order only")
+            Text((if(o.yes("pickup"))"Farm pickup" else "Home delivery")+" • "+o.str("buyer_type"))
             Heading(status.replace('_',' ').uppercase()+" • "+money(o.num("total")))
             Text("Order "+o.id+" • "+o.str("created").take(10))
             Text(vm.data.rows("sellers").find{it.id==o.str("seller")}?.str("name").orEmpty())
-            if(o.obj("address").isNotEmpty()) Text(o.obj("address").address())
+            if(o.obj("address").isNotEmpty()) Text(if(o.yes("pickup"))o.obj("address").str("line") else o.obj("address").address())
+            if(manage){
+                Text("Platform fee "+money(o.num("platform_fee")))
+                if(o.str("paid").isNotEmpty() && status=="delivered")Text("Farmer proceeds "+money(o.num("total")-o.num("platform_fee")))
+                if(o.str("settlement").isNotEmpty()) Text(o.str("settlement")+" "+o.str("transfer"))
+                if(!o.yes("demo") && o.str("method")=="online" && status=="delivered" && vm.data.yes("admin") && vm.data.yes("route"))
+                    Action("Check or initiate test Route transfer"){vm.run("route",id)}
+            }
             o.rows("lines").forEach{l->
                 Text(l.str("name")+" / "+l.str("unit")+" × "+l.str("qty")+" • "+money(l.num("qty")*l.num("price")))
                 if(!manage && status=="delivered") key(l.str("product")){
@@ -88,26 +114,30 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
             if(!manage && status in listOf("expired","cancelled","failed") && o.str("paid").isBlank())
                 Action("Retry with current prices"){vm.run("retry",id,"Cart")}
             val actions=if(manage)when(status){
-                "confirmed" -> listOf("packed","cancelled")
-                "packed" -> listOf("shipped","cancelled")
+                "confirmed" -> listOf("accepted","cancelled")
+                "accepted" -> listOf("packed","cancelled")
+                "packed" -> listOf(if(o.yes("pickup"))"ready" else "shipped","cancelled")
+                "ready" -> listOf("delivered","cancelled")
                 "shipped" -> listOf("delivered")
                 "return_requested" -> listOf("return_approved","delivered")
                 "return_approved" -> listOf("returned")
                 else -> emptyList()
             }else when(status){
-                "pending","confirmed","packed" -> listOf("cancelled")
+                "pending","confirmed","accepted","packed","ready" -> listOf("cancelled")
                 "delivered" -> listOf("return_requested")
                 else -> emptyList()
             }
             if(actions.isNotEmpty()){
                 Field(when {
-                    manage && status=="packed" -> "Carrier and tracking number"
+                    manage && status=="packed" && !o.yes("pickup") -> "Carrier and tracking number"
                     manage && status=="return_requested" -> "Return instructions or rejection reason"
                     !manage && status=="delivered" -> "Return reason"
                     else -> "Note (optional)"
                 },note){note=it}
                 actions.forEach{target->
                     val label=when(target){
+                        "accepted" -> "Accept order"
+                        "ready" -> "Ready for pickup"
                         "cancelled" -> "Cancel order"
                         "return_requested" -> "Request full return"
                         "return_approved" -> "Approve return"

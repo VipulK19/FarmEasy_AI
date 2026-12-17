@@ -143,5 +143,6 @@ class SendChatMessageUseCase(private val repository: ChatRepository) {
  * Marketplace & Cart Use Case
  */
 class ManageMarketplaceUseCase(private val repository: MarketplaceRepository) {
+    fun changes() = repository.changes()
     suspend fun request(data: kotlinx.serialization.json.JsonObject, image: ByteArray? = null) = repository.request(data, image)
 }

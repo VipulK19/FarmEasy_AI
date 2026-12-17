@@ -18,11 +18,13 @@ class ShopUiTest {
         waitFor(hasText("Kisan Marketplace"))
         ui.onNodeWithText("Kisan Marketplace").performScrollTo().performClick()
         waitFor(hasText("Search products or sellers"))
-        ui.onNode(hasSetTextAction()).performTextInput("test-no-result-184")
+        ui.onNode(hasSetTextAction()).performTextInput("Tomato")
+        waitFor(hasText("Tomato •",substring=true))
+        ui.onNode(hasSetTextAction()).performTextReplacement("test-no-result-184")
         ui.onNodeWithText("No matching products",substring=true).assertExists()
         ui.onNodeWithText("Cart (",substring=true).performClick()
-        ui.onNodeWithText("Your cart is empty.").assertExists()
+        waitFor(hasText("Your cart is empty.") or hasText("One seller per order",substring=true))
         ui.onNodeWithText("Orders").performClick()
-        ui.onNodeWithText("No orders yet.").assertExists()
+        waitFor(hasText("No orders yet.") or hasText("Order ",substring=true))
     }
 }

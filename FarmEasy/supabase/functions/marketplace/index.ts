@@ -7,12 +7,13 @@ class Fault extends Error {
   readonly status:number;
   constructor(message:string,status=400){super(message);this.status=status}
 }
+class RefundRejected extends Fault {}
 export async function signed(secret:string,data:Uint8Array,signature:string) {
   if(!secret || !/^[0-9a-f]{64}$/i.test(signature)) return false;
   const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
   return crypto.subtle.verify("HMAC",key,Uint8Array.from(signature.match(/../g)!,x=>parseInt(x,16)),data);
 }
-const publicOps=new Set(["register","approval","address","select_address","delete_address","zone","remove_zone",
+const publicOps=new Set(["register","approval","farm","retire_demo","address","select_address","delete_address","zone","remove_zone",
  "coupon","remove_coupon","product","archive","wish","cart","review","retry","transition","quote","place","remove_image"]);
 const ref=(v:unknown,prefix:string)=>{
   if(typeof v!=="string"||!new RegExp("^"+prefix+"_[A-Za-z0-9]+$").test(v)) throw new Fault("Invalid reference");
@@ -47,12 +48,28 @@ export async function handle(req:Request){
     }
     return res.json();
   }
-  async function gateway(path:string,body?:Obj,idempotency?:string){
+  async function gateway(path:string,body?:Obj){
     if(!ready)throw new Fault("Test payments are not configured",503);
     const r=await call("https://api.razorpay.com/v1/"+path,{
-      method:body?"POST":"GET",headers:{Authorization:"Basic "+btoa(key+":"+secret),"Content-Type":"application/json",
-      ...(idempotency?{"X-Refund-Idempotency":idempotency}:{})},body:body?JSON.stringify(body):undefined});
-    if(!r.ok)throw new Fault("Payment service unavailable. Refresh order status before retrying.",503);
+      method:body?"POST":"GET",headers:{Authorization:"Basic "+btoa(key+":"+secret),"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+    if(!r.ok){
+      const err=(await r.json().catch(()=>null))?.error;
+      const description=String(err?.description||"");
+      if(path.endsWith("/refund")){
+        const issue=/balance|insufficient funds/i.test(description)?"Insufficient Razorpay balance for this refund":
+          /already.*refund/i.test(description)?"Check the existing refund in Razorpay":
+          /receipt/i.test(description)?"Refund receipt rejected":
+          /idempotenc/i.test(description)?"Check the existing refund reference":
+          /enable|activat|permission/i.test(description)?"Check merchant refund permissions":
+          r.status===409?"Refund still processing":"Review refund in Razorpay";
+        const reason=/^[a-z_]{1,50}$/.test(err?.reason)?": "+err.reason:
+          /^[a-zA-Z .,:'-]{4,145}$/.test(description)?": "+description:"";
+        if(r.status===400 && /invalid request sent|insufficient (balance|funds)/i.test(description))
+          throw new RefundRejected("Refund rejected. Check available Razorpay balance and payment details before retrying.",409);
+        throw new Fault(issue+" ("+r.status+reason+"). Refresh before retrying.",409);
+      }
+      throw new Fault("Payment service unavailable. Refresh order status before retrying.",503);
+    }
     return r.json();
   }
   async function settle(p:Obj,event?:string){
@@ -100,15 +117,53 @@ export async function handle(req:Request){
   }
   const d=JSON.parse(new TextDecoder().decode(await read(req,64000)));
   const op=d.op;
-  if(op==="snapshot")return reply({...await rpc(uid,op),uid,online:ready});
+  if(op==="snapshot")return reply({...await rpc(uid,op),uid,online:ready,route:ready&&env("RAZORPAY_ROUTE_TEST")==="enabled"});
+  if(op==="route"){
+    if(!ready||env("RAZORPAY_ROUTE_TEST")!=="enabled")throw new Fault("Route test configuration required",409);
+    // Only approved, delivered, non-demo purchases outside the return window qualify.
+    const info=await rpc(uid,"route_start",{id:d.id});
+    const path="payments/"+ref(info.payment,"pay")+"/transfers";
+    const linked=ref(info.linked,"acc");
+    // The first transaction acquires the only dispatch right. After a timeout
+    // reconcile by payment instead of creating a second transfer.
+    const transfers=await gateway(path,info.fresh?{transfers:[{account:linked,amount:info.amount,
+      currency:"INR",notes:{farmeasy_order:d.id}}]}:undefined);
+    const found=transfers.items?.filter((t:Obj)=>t.source===info.payment&&t.recipient===linked&&
+      t.amount===info.amount&&t.currency==="INR"&&t.notes?.farmeasy_order===d.id);
+    if(found?.length!==1)throw new Fault("Review this payment in Razorpay Route before any further transfer",409);
+    const transfer=found[0];
+    const state=transfer.status==="processed"&&transfer.settlement_status==="settled"?"settled":
+      "transfer "+String(transfer.status)+" • "+String(transfer.settlement_status||"awaiting settlement");
+    await rpc(uid,"route_result",{id:d.id,linked,amount:info.amount,provider:ref(transfer.id,"trf"),state});
+    return reply({state});
+  }
   if(op==="place"&&d.method==="online"&&!ready)throw new Fault("Test payments unavailable");
   if(publicOps.has(op))return reply(await rpc(uid,op,d));
   if(op==="refund"){
     const info=await rpc(uid,"refund_info",d);
     if(!info.id||info.status==="processed")return reply({});
     const payment=ref(info.payment,"pay");
-    const r=info.provider?await gateway("refunds/"+ref(info.provider,"rfnd")):
-      await gateway("payments/"+payment+"/refund",{amount:info.amount,speed:"normal",receipt:info.id},info.id);
+    let r:Obj;
+    if(info.provider)r=await gateway("refunds/"+ref(info.provider,"rfnd"));
+    else {
+      // A webhook can be delayed after an accepted request. Recover before dispatch.
+      const prior=await gateway("payments/"+payment+"/refunds");
+      if(!Array.isArray(prior.items)||prior.items.length>1||
+          (prior.items.length===1&&prior.items[0].amount!==info.amount))
+        throw new Fault("Reconcile partial or multiple refunds in Razorpay",409);
+      if(prior.items.length)r=prior.items[0];
+      else {
+        const claim=await rpc(uid,"refund_claim",{id:d.id,payment});
+        if(!claim.claimed)throw new Fault("Check the refund in Razorpay",409);
+        try {
+          r=await gateway("payments/"+payment+"/refund",{amount:info.amount});
+        }catch(e){
+          // Only explicit validation failures unlock a retry. Never retry ambiguous timeouts.
+          if(e instanceof RefundRejected)await rpc(uid,"refund_rejected",{id:d.id,payment});
+          throw e;
+        }
+      }
+    }
     if(r.payment_id!==payment)throw new Fault("Refund mismatch",409);
     await refund(r);
     return reply({status:r.status});

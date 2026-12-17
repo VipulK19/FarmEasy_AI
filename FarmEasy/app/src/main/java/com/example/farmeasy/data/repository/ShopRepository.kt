@@ -12,6 +12,8 @@ import kotlinx.serialization.json.*
 class ShopError(message:String): Exception(message)
 
 class ShopRepository(private val auth: AuthRepositoryImpl, private val client: HttpClient): MarketplaceRepository {
+    override fun changes() = OrderUpdates.watch(auth)
+
     override suspend fun request(data: JsonObject, image: ByteArray?): JsonObject {
         val (token, owner) = auth.authenticated { t, u -> t to u }.getOrThrow()
         val response = client.post("${auth.projectNamespace}/functions/v1/marketplace") {

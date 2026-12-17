@@ -1,0 +1,71 @@
+package com.example.farmeasy
+
+import android.os.Bundle
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.farmeasy.data.remote.KtorClientProvider
+import com.example.farmeasy.data.repository.ShopRepository
+import com.example.farmeasy.feature.marketplace.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import org.junit.Test
+import org.junit.Assume.assumeTrue
+import java.util.UUID
+
+/** Explicit test-only command. Never touches a pre-existing cart or a real farmer. */
+class FarmPilotTest {
+    @Test fun farmOrder() = runBlocking {
+        val mode=InstrumentationRegistry.getArguments().getString("pilot")
+        assumeTrue(mode in listOf("read","cod","payment","status","cancel","refund"))
+        val runner=InstrumentationRegistry.getInstrumentation()
+        val app=runner.targetContext.applicationContext as FarmEasyApplication
+        fun report(msg:String)=runner.sendStatus(0,Bundle().apply { putString("stream","\n$msg\n") })
+        app.auth.restore().getOrThrow()
+        val api=ShopRepository(app.auth,KtorClientProvider.client)
+        suspend fun call(op:String,vararg pairs:Pair<String,Any?>) = api.request(fields("op" to op,*pairs))
+        val d=call("snapshot")
+        val farms=d.rows("sellers").filter{it.yes("demo")}
+        val products=d.rows("products").filter{it.yes("demo")&&it.yes("listed")}
+        report("Demo farms ${farms.size}, products ${products.size}, test gateway ${d.yes("online")}, admin ${d.yes("admin")}")
+        check(products.size>=50 && farms.size>=15)
+        check(products.all { it.num("available")>=0 && it.valuesOf("images").isNotEmpty() })
+        if(mode=="read")return@runBlocking
+        if(mode in listOf("cancel","status","refund")){
+            val expected=InstrumentationRegistry.getArguments().getString("pilotOrder")
+            val o=d.rows("orders").single{it.id==expected && it.yes("mine") && it.yes("demo") && it.str("method")=="online" && it.yes("pickup")}
+            check(expected==o.id)
+            if(mode=="cancel" && o.str("status") in listOf("pending","confirmed"))call("transition","id" to o.id,"target" to "cancelled")
+            if(mode=="refund" && o.str("status")=="cancelled")call("refund","id" to o.id,"payment" to o.str("paid"))
+            val latest=call("snapshot").rows("orders").first{it.id==o.id}
+            report("Order ${latest.str("status")}, transactions ${latest.rows("payments").map{it.str("status")+" "+it.str("refund")}}")
+            return@runBlocking
+        }
+        check(d.rows("products").none{it.num("qty")>0})
+        val online=mode=="payment"
+        check(if(online)d.yes("online") else d.yes("admin"))
+        val product=products.first{it.str("name")=="Tomato" && it.num("available")>=it.num("bulk_min")}
+        val quantity=if(online)1L else product.num("bulk_min")
+        val changed=async {withTimeoutOrNull(40000){api.changes().drop(1).first()}}
+        delay(2500)
+        call("cart","id" to product.id,"qty" to quantity)
+        val kind=if(online)"Household" else "Restaurant"
+        val quote=call("quote","pickup" to true,"buyer_type" to kind)
+        check(quote.yes("demo") && quote.yes("pickup") && quote.num("fee")==0L && quote.num("total")==product.rate(quantity)*quantity)
+        val id=call("place","id" to UUID.randomUUID().toString(),"pickup" to true,"buyer_type" to kind,
+            "quote" to quote,"method" to if(online)"online" else "cod").id
+        report("Test order $id • paise ${quote.num("total")}")
+        if(online){
+            val pay=call("pay","id" to id)
+            check(pay.str("key").startsWith("rzp_test_") && pay.str("gateway").startsWith("order_"))
+            check(call("pay","id" to id).str("gateway")==pay.str("gateway"))
+            report("Razorpay test order created and reused")
+        } else {
+            for(step in listOf("accepted","packed","ready","delivered"))call("transition","id" to id,"target" to step)
+            val end=call("snapshot")
+            check(end.rows("orders").first{it.id==id}.str("status")=="delivered")
+            check(end.rows("products").first{it.id==product.id}.num("available")==product.num("available")-quantity)
+            report("Bulk COD farm pickup delivered, stock verified")
+        }
+        report("Realtime notification received = ${changed.await()!=null}")
+        Unit
+    }
+}

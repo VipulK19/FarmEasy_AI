@@ -28,6 +28,7 @@ internal fun paise(s:String) = s.takeIf { it.matches(Regex("[0-9]{1,7}([.][0-9]{
     ?.toBigDecimal()?.movePointRight(2)?.longValueExact()
 internal fun money(n:Long) = "₹" + java.math.BigDecimal.valueOf(n,2).toPlainString()
 internal fun RowData.net() = num("price") - num("discount")
+internal fun RowData.rate(qty:Long) = if (num("bulk_price")>0 && qty>=num("bulk_min")) num("bulk_price") else net()
 internal fun fields(vararg args: Pair<String,Any?>) = buildJsonObject {
     for ((k,v) in args) when(v) {
         null -> Unit
@@ -47,10 +48,26 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
     var message by mutableStateOf("")
     var busy by mutableStateOf(false)
     var coupon by mutableStateOf("")
+    var pickup by mutableStateOf(false)
+    var buyerType by mutableStateOf("Household")
+    var liveUpdate by mutableStateOf("")
+    suspend fun watchOrders() {
+        service.changes().collect {
+            while (busy) delay(250)
+            val before=data.rows("notices").firstOrNull()?.id
+            try {
+                val latest=service.request(fields("op" to "snapshot"))
+                if (!busy && before!=latest.rows("notices").firstOrNull()?.id) {
+                    data=latest
+                    liveUpdate="Order update • "+latest.rows("notices").firstOrNull()?.str("status").orEmpty().replace('_',' ')
+                }
+            } catch(e:CancellationException) { throw e } catch(_:Exception) { liveUpdate="Refresh for the latest orders" }
+        }
+    }
     private var requestId = ""
     init { run("snapshot") }
 
-    fun go(next:String) { page=next; message=""; quote=empty }
+    fun go(next:String) { page=next; message=""; quote=empty; liveUpdate="" }
 
     fun run(op:String, args:RowData=empty, next:String?=null, photo:Pair<Context,Uri>?=null) {
         if (busy) return
@@ -61,7 +78,11 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                 val payload = buildJsonObject {
                     args.forEach { (k,v)-> put(k,v) }
                     put("op",op)
-                    if (op=="quote" || op=="place") put("code",coupon)
+                    if (op=="quote" || op=="place") {
+                        put("code",coupon)
+                        put("buyer_type",buyerType)
+                        put("pickup",pickup)
+                    }
                     if (op=="place") { put("id",requestId); put("quote",quote) }
                 }
                 val image = photo?.let { withContext(Dispatchers.IO) { jpeg(it.first,it.second) } }
