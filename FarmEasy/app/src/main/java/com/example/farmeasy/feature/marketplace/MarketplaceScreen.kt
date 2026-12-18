@@ -45,7 +45,7 @@ import com.example.farmeasy.MainActivity
     }
 }
 internal fun RowData.address() = listOf("recipient","phone","line","district","state","pin").joinToString(", "){ str(it) }
-internal fun imageUrl(path:String) = if(path.startsWith("https://upload.wikimedia.org/wikipedia/commons/"))path.substringBefore('#') else BuildConfig.SUPABASE_URL+"/storage/v1/object/public/shop-images/"+path.substringBefore('#')
+internal fun imageUrl(path:String) = if(path.startsWith("https://upload.wikimedia.org/wikipedia/commons/"))path.substringBefore('#') else BuildConfig.SUPABASE_URL.trimEnd('/')+"/storage/v1/object/public/shop-images/"+path.substringBefore('#')
 
 internal fun catalog(data:RowData, query:String,category:String,sort:String,saved:Boolean,deliver:Boolean,grade:String="Any grade",district:String="All districts",max:Long?=null,onlyPickup:Boolean=false):List<RowData> {
     val a=data.rows("addresses").firstOrNull{it.yes("selected")} ?: data.obj("profile")
@@ -103,8 +103,9 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
     var detail by rememberSaveable{ mutableStateOf("") }
     var photoId by rememberSaveable{ mutableStateOf("") }
     val context=LocalContext.current
-    val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if(uri!=null) vm.run(if(photoId=="supplier-proof")"proof" else "image",fields("id" to photoId),photo=context to uri)
+    val photo=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if(uri!=null && photoId.isNotBlank()) vm.run(if(photoId=="supplier-proof")"proof" else "image",fields("id" to photoId),photo=context.applicationContext to uri)
+        photoId=""
     }
     val result=activity?.paymentResult
     LaunchedEffect(result,vm.busy) {
@@ -288,7 +289,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                             }
                             page=="Manage orders"&&d.yes("admin") -> purchases(vm,d.rows("orders"),true)
                             page=="Farm orders" -> purchases(vm,d.rows("orders").filter{it.str("seller")==uid},true)
-                            page=="Admin"||page=="Seller" -> manage(vm,page=="Admin"){photoId=it;photo.launch("image/*")}
+                            page=="Admin"||page=="Seller" -> manage(vm,page=="Admin"){photoId=it;photo.launch(imageOnly())}
                         }
                     }
                 }
@@ -340,3 +341,6 @@ private fun LazyListScope.addresses(vm:MarketplaceViewModel,returnTo:String){
         }
     }
 }
+
+
+internal fun imageOnly() = androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)

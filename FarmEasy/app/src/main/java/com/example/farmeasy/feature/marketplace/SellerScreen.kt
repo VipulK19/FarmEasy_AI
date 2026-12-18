@@ -9,6 +9,10 @@ import coil.compose.SubcomposeAsyncImageContent
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 
 @Composable private fun SellerPicker(title:String,value:String,options:List<String>,change:(String)->Unit){
     var expanded by remember { mutableStateOf(false) }
@@ -43,13 +47,23 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             Panel{
                 Heading(if(waiting)"Awaiting review" else if(own.isEmpty())"Sell with FarmEasy" else "Update application")
                 if(own.str("status")=="rejected")Text("Rejected · "+proof?.str("reason"))
+                if(proof!=null){
+                    Action("Preview private proof",!vm.busy){vm.run("document",fields("id" to uid))}
+                    if(vm.documentId==uid && vm.documentUrl.isNotBlank()){
+                        coil.compose.SubcomposeAsyncImage(
+                            model=coil.request.ImageRequest.Builder(LocalContext.current).data(vm.documentUrl)
+                                .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).build(),
+                            contentDescription="Your private proof",modifier=Modifier.fillMaxWidth().heightIn(max=280.dp),
+                            loading={CircularProgressIndicator()},error={Text("Tap preview again to reload.")})
+                    }
+                }
                 if(waiting)Text(own.str("name")+" · We’ll post the decision in Updates.")
                 else {
-                    var kind by remember{mutableStateOf(own.str("kind").ifBlank{"Farmer"})}
-                    var name by remember{mutableStateOf(own.str("name"))}
-                    var district by remember{mutableStateOf(own.str("district").ifBlank{profile.str("district")})}
-                    var state by remember{mutableStateOf(own.str("state").ifBlank{profile.str("state")})}
-                    var bio by remember{mutableStateOf(own.str("bio"))}
+                    var kind by rememberSaveable{mutableStateOf(own.str("kind").ifBlank{"Farmer"})}
+                    var name by rememberSaveable{mutableStateOf(own.str("name"))}
+                    var district by rememberSaveable{mutableStateOf(own.str("district").ifBlank{profile.str("district")})}
+                    var state by rememberSaveable{mutableStateOf(own.str("state").ifBlank{profile.str("state")})}
+                    var bio by rememberSaveable{mutableStateOf(own.str("bio"))}
                     Choices(listOf("Farmer","Supplier"),kind){kind=it}
                     Field("Public business name",name){name=it.take(100)}
                     Field("District",district){district=it.take(80)}
@@ -162,7 +176,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                 }
                 when(tab){
                     "Farm" -> {
-                        var bio by remember{mutableStateOf(seller.str("bio"))}
+                        var bio by rememberSaveable{mutableStateOf(seller.str("bio"))}
                         var pickup by remember{mutableStateOf(seller.str("pickup"))}
                         var cash by remember{mutableStateOf(seller.yes("pickup_cod"))}
                         Field("Public farm profile",bio){bio=it}
@@ -202,7 +216,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                         var edit by remember{mutableStateOf<RowData?>(null)}
                         if(edit==null){
                             Button({edit=empty},Modifier.fillMaxWidth()){Text("+  Create product")}
-                            if(d.rows("products").none{it.str("seller")==id})Small("No listings yet. Add your first product, then upload its photo.")
+                            if(d.rows("products").none{it.str("seller")==id})Small("No listings yet. Add your first product and choose a photo before saving.")
                         }
                         edit?.let { p->key(p){
                             val keys=listOf("name","unit","description","price","discount","stock")
@@ -211,6 +225,20 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             }}
                             var category by remember{mutableStateOf(p.str("category"))}
                             Text(if(p.isEmpty())"New listing" else "Edit listing",fontWeight=FontWeight.Bold)
+                            val context=LocalContext.current.applicationContext
+                            var selected by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+                            val picker=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->
+                                if(uri!=null) selected=uri
+                            }
+                            if(p.valuesOf("images").size<6){
+                                Action(if(selected==null)"Choose product photo" else "Change selected photo",!vm.busy){picker.launch(imageOnly())}
+                                selected?.let { uri ->
+                                    coil.compose.SubcomposeAsyncImage(model=uri,contentDescription="Selected product photo",
+                                        modifier=Modifier.fillMaxWidth().height(150.dp),error={Text("Cannot preview. Choose another image.")})
+                                    Small("Saving adds this photo to your public listing.")
+                                    TextButton({selected=null},enabled=!vm.busy){Text("Remove selection")}
+                                }
+                            }
                             SellerPicker("Choose product category",category,d.valuesOf("categories")){category=it}
                             keys.zip(listOf("Product name","Pack size or unit","Description","List price ₹","Discount per unit ₹","Total stock including held")).forEach{(k,label)->
                                 Field(label,values.getValue(k)){values[k]=it}
@@ -231,12 +259,12 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             val price=paise(values.getValue("price"))
                             val discount=paise(values.getValue("discount"))
                             val stock=values.getValue("stock").toIntOrNull()
-                            Action("Save listing",category.isNotBlank()&&price!=null&&discount!=null&&price-discount>=100&&stock!=null&&stock>=0&&(bulk.isBlank()||paise(bulk)!=null)&&(minimum.toIntOrNull()?:0)>=2){
+                            Action("Save listing",!vm.busy&&category.isNotBlank()&&price!=null&&discount!=null&&price-discount>=100&&stock!=null&&stock>=0&&(bulk.isBlank()||paise(bulk)!=null)&&(minimum.toIntOrNull()?:0)>=2){
                                 vm.run("product",fields("seller" to id,"id" to p.id.takeIf{it.isNotEmpty()},"category" to category,
                                     "name" to values["name"],"unit" to values["unit"],"description" to values["description"],
                                     "grade" to grade,"harvested" to harvested.takeIf{it.isNotBlank()},"freshness" to freshness,"farming" to method,
-                                    "bulk_price" to paise(bulk),"bulk_min" to minimum.toInt(),"price" to price,"discount" to discount,"stock" to stock,"previous" to p.num("stock")))
-                                edit=null
+                                    "bulk_price" to paise(bulk),"bulk_min" to minimum.toInt(),"price" to price,"discount" to discount,"stock" to stock,"previous" to p.num("stock")),
+                                    photo=selected?.let{context to it},onSaved={edit=null})
                             }
                             TextButton({edit=null}){Text("Close editor")}
                         }}
@@ -245,7 +273,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             Heading(p.str("name")+" • "+money(p.net()))
                             Text(if(p.yes("active"))"Available ${p.num("available")} of ${p.num("stock")}" else "Archived")
                             Action("Edit or relist"){edit=p}
-                            Action("Upload product image",p.valuesOf("images").size<6){photo(p.id)}
+                            Action("Upload product image",!vm.busy&&p.valuesOf("images").size<6){photo(p.id)}
                             p.valuesOf("images").forEachIndexed{i,path->
                                 ProduceImage(path,p.str("name"))
                                 TextButton({vm.run("remove_image",fields("id" to p.id,"path" to path))}){Text("Remove image ${i+1}")}
