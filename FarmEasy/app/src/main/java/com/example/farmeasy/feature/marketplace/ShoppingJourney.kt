@@ -49,15 +49,15 @@ internal fun LazyListScope.productDetails(vm:MarketplaceViewModel,p:RowData,regi
                 }
             }
             HorizontalDivider()
-            Text(p.str("description"))
+            if(!p.yes("demo"))Text(p.str("description")) else Small("Demo listing · Illustrative image")
             Small(listOf(p.str("farming"),p.str("freshness"),p.str("harvested").let{if(it.isBlank())"" else "Harvested $it"}).filter{it.isNotEmpty()}.joinToString(" · "))
         }
     }
     item {Panel{
         Heading(seller.str("name"))
         Text(seller.str("district")+", "+seller.str("state"))
-        if(seller.str("bio").isNotBlank())Small(seller.str("bio"))
-        Text(if(zone!=null)"Delivery to "+region.str("pin")+" · "+zone.num("fee").rupees() else if(region.str("pin").isBlank())"Select an address to check delivery" else "No delivery to this PIN")
+        if(!seller.yes("demo")&&seller.str("bio").isNotBlank())Small(seller.str("bio"))
+        Text(if(zone!=null)"Delivery to "+region.str("pin")+" · "+zone.num("fee").rupees() else if(region.str("pin").isBlank())"Select an address to check delivery" else "Home delivery unavailable for this PIN")
         if(seller.str("pickup").isNotBlank())Text("Free pickup · "+seller.str("pickup"))
         Action("Explore this farm"){farm(seller.str("name"))}
     }}

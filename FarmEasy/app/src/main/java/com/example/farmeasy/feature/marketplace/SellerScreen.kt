@@ -1,10 +1,27 @@
 package com.example.farmeasy.feature.marketplace
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import coil.compose.SubcomposeAsyncImageContent
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+
+@Composable private fun SellerPicker(title:String,value:String,options:List<String>,change:(String)->Unit){
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({expanded=true},Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium){
+            Text(value.ifBlank{title},Modifier.weight(1f),fontWeight=FontWeight.Bold)
+            Text("▾")
+        }
+        DropdownMenu(expanded,{expanded=false}){
+            options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={change(option);expanded=false})}
+        }
+    }
+}
 
 internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(String)->Unit) {
     val d=vm.data
@@ -50,12 +67,14 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
     }
     if(admin)items(pending,key={it.id}){seller->
         val app=applications[seller.id]
+        Column(Modifier.testTag("application-"+seller.id)){
         Panel{
-            Heading(seller.str("name"))
+            Heading(seller.str("name").removePrefix("Demo • "))
             Text(seller.str("kind")+" · "+seller.str("district")+", "+seller.str("state"))
             Text(seller.str("bio"))
-            Text("Account "+seller.id)
-            if(seller.id==uid)Text("Another administrator must review your application.")
+            if(seller.yes("demo"))BadgeText("Demo · No payouts")
+            else if(seller.id!=uid)Small("Account "+seller.id)
+            if(seller.id==uid)Small("Another admin must review your application.")
             else key(app?.str("revision")){
                 var reason by remember { mutableStateOf("") }
                 var reviewed by remember { mutableStateOf(false) }
@@ -72,10 +91,10 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             loading={CircularProgressIndicator()},error={Text("Reload document to retry.")},
                             success={ val imageScope=this; Column {
                                 imageScope.SubcomposeAsyncImageContent()
-                                FilterChip(reviewed,{reviewed=!reviewed},{Text("I verified this document")})
+                                FilterChip(reviewed,{reviewed=!reviewed},{Text(if(seller.yes("demo"))"I reviewed the sample" else "I verified this document")})
                             } })
                     }
-                    Action("Approve supplier",reviewed&&!vm.busy){
+                    Action(if(seller.yes("demo"))"Approve demo seller" else "Approve supplier",reviewed&&!vm.busy){
                         vm.run("approval",fields("id" to seller.id,"revision" to app.str("revision"),"target" to "approved"))
                     }
                 }else Text("Missing proof. Request a new submission.")
@@ -86,17 +105,22 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             }
         }
     }
+    }
     val orders=d.rows("orders").filter{admin || it.str("seller")==uid}
     val payments=orders.flatMap{it.rows("payments")}
     item {
         Panel {
             Action("Fulfillment and transactions · "+orders.size){vm.go(if(admin)"Manage orders" else "Farm orders")}
-            Heading("Test sales • ${orders.size} orders")
-            Text("Captured less completed refunds "+money(payments.filter{it.str("status")=="captured"}.sumOf{it.num("amount")}))
-            Text("Refunded "+money(payments.filter{it.str("status")=="refunded"}.sumOf{it.num("amount")}))
-            val earned=orders.filter{it.str("status")=="delivered" && it.str("paid").isNotBlank() && !it.yes("demo")}.sumOf{it.num("total")-it.num("platform_fee")}
-            Text("Non-demo delivered proceeds • "+money(earned))
-            Text("Test payments only. Platform fee ₹0. No live payouts.")
+            Heading(if(admin)"Store overview" else "Sales overview")
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                listOf("Orders" to orders.size.toString(),"Captured" to payments.filter{it.str("status")=="captured"}.sumOf{it.num("amount")}.rupees(),"Refunds" to payments.filter{it.str("status")=="refunded"}.sumOf{it.num("amount")}.rupees()).forEach{(title,value)->
+                    Surface(Modifier.weight(1f),shape=MaterialTheme.shapes.medium,color=Mint){
+                        Column(Modifier.padding(8.dp)){ Small(title);Text(value,fontWeight=FontWeight.Bold,color=Pine) }
+                    }
+                }
+            }
+            if(!admin&&!own.yes("demo"))Small("Delivered proceeds · "+orders.filter{it.str("status")=="delivered"&&it.str("paid").isNotBlank()}.sumOf{it.num("total")-it.num("platform_fee")}.rupees())
+            Small("Test transactions only · No payouts")
             if(admin && sellers.any{it.yes("demo") && it.str("status")=="approved"}){
                 var retire by remember{mutableStateOf(false)}
                 Action("Hide all demo farms"){retire=true}
@@ -108,11 +132,12 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
         val id=seller.id
         var expanded by remember{mutableStateOf(!admin)}
         Panel {
-            Heading(seller.str("name")+" • "+seller.str("status"))
-            Text(seller.str("bio"))
-            Text(seller.str("district")+", "+seller.str("state"))
+            BadgeText(if(seller.yes("demo"))"Demo · "+seller.str("status") else seller.str("status"))
+            Heading(seller.str("name").removePrefix("Demo • "))
+            Small(seller.str("district")+", "+seller.str("state"))
+            if(!seller.yes("demo"))Text(seller.str("bio"))
             if(admin){
-                Text("Seller ID "+id)
+                if(!seller.yes("demo"))Small("Seller ID "+id)
                 if(id!=uid && seller.str("status")!="rejected"){
                     val target=if(seller.str("status")=="approved")"suspended" else "approved"
                     Action(if(target=="approved"&&seller.yes("demo"))"Restore demo account" else if(target=="approved")"Approve verified seller" else "Suspend seller"){
@@ -123,7 +148,18 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             }
             if(expanded && seller.str("status")=="approved"){
                 var tab by remember{mutableStateOf("Listings")}
-                Choices(listOf("Listings","Farm","Delivery","Coupons"),tab){tab=it}
+                Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    listOf("Listings","Farm","Delivery","Coupons").chunked(2).forEach{pair->
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            pair.forEach{label->
+                                Surface(onClick={tab=label},modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.medium,
+                                    color=if(label==tab)Leaf else Fog,contentColor=if(label==tab)androidx.compose.ui.graphics.Color.White else Pine){
+                                    Text(label,Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
                 when(tab){
                     "Farm" -> {
                         var bio by remember{mutableStateOf(seller.str("bio"))}
@@ -164,14 +200,18 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                     }
                     else -> {
                         var edit by remember{mutableStateOf<RowData?>(null)}
-                        Action("Create product"){edit=empty}
+                        if(edit==null){
+                            Button({edit=empty},Modifier.fillMaxWidth()){Text("+  Create product")}
+                            if(d.rows("products").none{it.str("seller")==id})Small("No listings yet. Add your first product, then upload its photo.")
+                        }
                         edit?.let { p->key(p){
                             val keys=listOf("name","unit","description","price","discount","stock")
                             val values=remember{mutableStateMapOf<String,String>().apply{
                                 keys.forEach{k->put(k,if(k in listOf("price","discount"))money(p.num(k)).drop(1) else p.str(k))}
                             }}
                             var category by remember{mutableStateOf(p.str("category"))}
-                            Choices(d.valuesOf("categories"),category){category=it}
+                            Text(if(p.isEmpty())"New listing" else "Edit listing",fontWeight=FontWeight.Bold)
+                            SellerPicker("Choose product category",category,d.valuesOf("categories")){category=it}
                             keys.zip(listOf("Product name","Pack size or unit","Description","List price ₹","Discount per unit ₹","Total stock including held")).forEach{(k,label)->
                                 Field(label,values.getValue(k)){values[k]=it}
                             }
@@ -181,8 +221,8 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             var method by remember{mutableStateOf(p.str("farming"))}
                             var minimum by remember{mutableStateOf(p.str("bulk_min").ifBlank{"10"})}
                             var bulk by remember{mutableStateOf(if(p.num("bulk_price")>0)money(p.num("bulk_price")).drop(1) else "")}
-                            Choices(listOf("kg","quintal","tonne","dozen","piece"),values["unit"].orEmpty()){values["unit"]=it}
-                            Choices(listOf("Grade A","Grade B","Premium","Standard"),grade){grade=it}
+                            SellerPicker("Choose a standard unit",values["unit"].orEmpty(),listOf("kg","quintal","tonne","dozen","piece")){values["unit"]=it}
+                            SellerPicker("Quality grade",grade,listOf("Grade A","Grade B","Premium","Standard")){grade=it}
                             Field("Harvest date YYYY-MM-DD",harvested){harvested=it}
                             Field("Freshness and storage",freshness){freshness=it}
                             Field("Growing method",method){method=it}

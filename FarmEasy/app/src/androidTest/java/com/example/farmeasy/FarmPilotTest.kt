@@ -15,7 +15,7 @@ import java.util.UUID
 class FarmPilotTest {
     @Test fun farmOrder() = runBlocking {
         val mode=InstrumentationRegistry.getArguments().getString("pilot")
-        assumeTrue(mode in listOf("fulfill","gatewayCheck","seedPhotos","read","cod","payment","status","cancel","refund"))
+        assumeTrue(mode in listOf("demoApply","fulfill","gatewayCheck","seedPhotos","read","cod","payment","status","cancel","refund"))
         val runner=InstrumentationRegistry.getInstrumentation()
         val app=runner.targetContext.applicationContext as FarmEasyApplication
         fun report(msg:String)=runner.sendStatus(0,Bundle().apply { putString("stream","\n$msg\n") })
@@ -28,6 +28,26 @@ class FarmPilotTest {
         report("Demo farms ${farms.size}, products ${products.size}, test gateway ${d.yes("online")}, admin ${d.yes("admin")}")
         check(products.size>=50 && farms.size>=15)
         check(products.all { it.num("available")>=0 && it.valuesOf("images").isNotEmpty() })
+        if(mode=="demoApply"){
+            val uid=d.str("uid")
+            val fingerprint=java.security.MessageDigest.getInstance("MD5").digest(uid.toByteArray()).joinToString(""){"%02x".format(it)}
+            check(!d.yes("admin") && fingerprint==InstrumentationRegistry.getArguments().getString("expectedUser")){"Wrong seller session"}
+            check(d.rows("sellers").none{it.id==uid} && d.rows("applications").none{it.str("applicant")==uid})
+            val proof=android.graphics.Bitmap.createBitmap(960,540,android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas=android.graphics.Canvas(proof)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            val ink=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{textSize=44f;color=android.graphics.Color.rgb(8,90,52)}
+            canvas.drawText("FarmEasy | DEMO ONLY",60f,130f,ink)
+            canvas.drawText("Kolhapur test farm, Maharashtra",60f,240f,ink)
+            canvas.drawText("Sample for UI testing. No verification.",60f,350f,ink)
+            val buffer=java.io.ByteArrayOutputStream()
+            proof.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,buffer)
+            api.request(fields("id" to "supplier-proof"),buffer.toByteArray())
+            call("register","kind" to "Farmer","name" to "Demo • Kolhapur Test Farm","district" to "Kolhapur","state" to "Maharashtra","bio" to "Test account for FarmEasy. No real sales or deliveries.")
+            check(call("snapshot").rows("sellers").single{it.id==uid}.str("status")=="pending")
+            report("Kolhapur demo application submitted")
+            return@runBlocking
+        }
         if(mode=="seedPhotos"){
             check(d.yes("admin"))
             val start=InstrumentationRegistry.getArguments().getString("startPhoto")?.toInt()?:1

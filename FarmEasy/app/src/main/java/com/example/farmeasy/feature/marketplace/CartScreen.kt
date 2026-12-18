@@ -74,8 +74,15 @@ internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,sel
             }
             Action(if(selected==null)"Add address" else "Change address"){vm.go("Addresses")}
         }
-        Small("Buying for")
-        Choices(listOf("Household","Retailer","Restaurant","Wholesaler"),vm.buyerType){vm.buyerType=it}
+        var buyerMenu by remember{mutableStateOf(false)}
+        Box {
+            TextButton({buyerMenu=true}){Text("Buying for · "+vm.buyerType+"  ▾")}
+            DropdownMenu(buyerMenu,{buyerMenu=false}){
+                listOf("Household","Retailer","Restaurant","Wholesaler").forEach {kind->
+                    DropdownMenuItem(text={Text(kind)},onClick={vm.buyerType=kind;buyerMenu=false})
+                }
+            }
+        }
         Field("Coupon (optional)",vm.coupon){vm.coupon=it}
     }}
     shelf(vm,"You might also like",vm.data.rows("products").filter{it.str("seller")==farm.id&&it.yes("listed")&&it.num("available")>0&&it.num("qty")==0L},open)
@@ -101,15 +108,20 @@ internal fun LazyListScope.checkout(vm:MarketplaceViewModel){
     }}
     item {Panel{
         Heading("Bill summary")
+        Small(vm.data.rows("sellers").find{it.id==q.str("seller")}?.str("name").orEmpty())
         q["items"]?.let{items->
             (items as? kotlinx.serialization.json.JsonArray)?.forEach{line->
                 val parts=line as kotlinx.serialization.json.JsonArray
                 fun at(i:Int)=(parts[i] as kotlinx.serialization.json.JsonPrimitive).content
-                Charge(at(1)+" × "+at(4)+" "+at(2),at(3).toLong()*at(4).toLong())
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.width(52.dp)){ProduceImage(vm.data.rows("products").find{it.id==at(0)}?.photo().orEmpty(),at(1),50)}
+                    Spacer(Modifier.width(8.dp))
+                    Charge(at(1)+" × "+at(4)+" "+at(2),at(3).toLong()*at(4).toLong())
+                }
             }
         }
         HorizontalDivider()
-        Charge("Items",q.num("subtotal"))
+        if(q.num("coupon")>0)Charge("Subtotal",q.num("subtotal"))
         Charge("Delivery",q.num("fee"))
         Charge("Platform fee",q.num("platform_fee"))
         if(q.num("coupon")>0)Charge("Coupon",-q.num("coupon"))
@@ -124,25 +136,57 @@ internal fun LazyListScope.checkout(vm:MarketplaceViewModel){
     var method by remember(q){mutableStateOf(methods.firstOrNull().orEmpty())}
     Column(Modifier.padding(14.dp)){
         if(methods.isEmpty()){Text("No payment method available. Change delivery.");return@Column}
+        Text("Payment method",fontWeight=FontWeight.Bold)
         Choices(methods,method){method=it}
         Small(if(method=="Cash")"Test order · No cash changes hands" else "Razorpay Test Mode · No real money")
+        Spacer(Modifier.height(8.dp))
         Button({vm.run("place",fields("method" to if(method=="Cash")"cod" else "online"))},Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=!vm.busy,shape=RoundedCornerShape(14.dp)){
             Text(if(vm.busy)"Confirming…" else (if(method=="Cash")"Place cash order" else "Pay with Razorpay")+" · "+money(q.num("total")))
         }
     }
 }
 
+@Composable private fun Timeline(o:RowData){
+    HorizontalDivider()
+    Heading("Order timeline")
+    o.rows("tracking").asReversed().forEachIndexed { index,t->
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Icon(Icons.Default.CheckCircle,null,tint=if(index==0)Leaf else Muted,modifier=Modifier.size(20.dp))
+            Column(Modifier.padding(start=12.dp)){
+                Text(t.str("status").replace('_',' ').uppercase(),fontWeight=FontWeight.SemiBold)
+                Small(orderTime(t.str("at"))+"  "+t.str("note"))
+            }
+        }
+    }
+}
+
+private fun orderTime(value:String)=runCatching{
+    val utc=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",java.util.Locale.US)
+    utc.timeZone=java.util.TimeZone.getTimeZone("UTC")
+    java.text.SimpleDateFormat("dd MMM · h:mm a",java.util.Locale.getDefault()).format(utc.parse(value.take(19))!!)
+}.getOrDefault(value.take(16))
+
 internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData>,manage:Boolean) {
-    if(orders.isEmpty()) item{Text("No orders yet.")}
+    if(orders.isEmpty()) item{Panel{
+        Icon(Icons.Default.ShoppingBag,null,tint=Leaf,modifier=Modifier.size(36.dp))
+        Heading("No orders yet.")
+        Small("New orders will appear here when a customer checks out. You can accept, pack and track them from this screen.")
+        Action("Back to dashboard"){vm.go(if(vm.page=="Manage orders")"Admin" else "Seller")}
+    }}
     items(orders,key={"order"+it.id}){o->
         val status=o.str("status")
         val id=fields("id" to o.id)
         var note by remember(o.id,status){mutableStateOf("")}
         Panel {
-            if(o.yes("demo")) Text("DEMO • Test order only")
+            if(o.yes("demo")) Small("DEMO ORDER",Leaf)
             Text((if(o.yes("pickup"))"Farm pickup" else "Home delivery")+" • "+o.str("buyer_type"))
             BadgeText(status.replace('_',' ').uppercase()+" • "+money(o.num("total")))
-            Text("Order "+o.id+" • "+o.str("created").take(10))
+            var reference by remember{mutableStateOf(false)}
+            Small("Order #"+o.id.take(8)+" · "+o.str("created").take(10))
+            if(!manage){
+                Timeline(o)
+                HorizontalDivider()
+            }
             Text(vm.data.rows("sellers").find{it.id==o.str("seller")}?.str("name").orEmpty())
             if(o.obj("address").isNotEmpty()) Text(if(o.yes("pickup"))o.obj("address").str("line") else o.obj("address").address())
             if(manage){
@@ -155,6 +199,9 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
             o.rows("lines").forEach{l->
                 Text(l.str("name")+" / "+l.str("unit")+" × "+l.str("qty")+" • "+money(l.num("qty")*l.num("price")))
                 if(!manage && status=="delivered") key(l.str("product")){
+                    var rating by remember{mutableStateOf(false)}
+                    TextButton({rating=!rating}){Text(if(rating)"Close review" else "Rate this product")}
+                    if(rating){
                     var stars by remember{mutableStateOf("5")}
                     var review by remember{mutableStateOf("")}
                     Choices(listOf("1","2","3","4","5"),stars){stars=it}
@@ -162,17 +209,12 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
                     Action("Publish review",review.isNotBlank()){vm.run("review",fields("id" to o.id,"product" to l.str("product"),"stars" to stars,"body" to review))}
                 }
             }
-            Text("Delivery "+money(o.num("shipping"))+" • Coupon −"+money(o.num("coupon"))+" • "+o.str("method"))
-            HorizontalDivider()
-            Heading("Order timeline")
-            o.rows("tracking").asReversed().forEachIndexed { index,t->
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Icon(Icons.Default.CheckCircle,null,tint=if(index==0)Leaf else Muted,modifier=Modifier.size(20.dp))
-                    Column(Modifier.padding(start=12.dp)){
-                        Text(t.str("status").replace('_',' ').uppercase(),fontWeight=FontWeight.SemiBold)
-                        Small(t.str("at").take(16).replace('T',' ')+" UTC  "+t.str("note"))
-                    }
-                }
+            }
+            Small("Delivery "+money(o.num("shipping"))+ (if(o.num("coupon")>0)" · Coupon −"+money(o.num("coupon")) else "")+" · "+o.str("method"))
+            TextButton({reference=!reference}){Text(if(reference)"Hide reference" else "Full order reference")}
+            if(reference)androidx.compose.foundation.text.selection.SelectionContainer{Text(o.id)}
+            if(manage){
+                Timeline(o)
             }
             o.rows("payments").forEach { p->
                 Heading("Test transaction • "+p.str("status"))

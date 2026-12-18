@@ -4,7 +4,7 @@
 
 This build is for test transactions only. Never dispatch goods against a test order. The app and function reject live keys. Test orders and COD orders affect the connected database. Keep pilot stock separate from production stock. Use a dedicated staging project before inviting customers.
 
-The hosted project received the six migrations and demo seed below via SQL transactions. They are not automatically recorded in the Supabase CLI migration history. Compare the remote schema and migration history before any database push. Do not reapply the files to an initialized project. The older public marketplace tables are unused. All seeded farms and stock are fictional.
+The hosted project received the seven migrations and demo seed below via SQL transactions. They are not automatically recorded in the Supabase CLI migration history. Compare the remote schema and migration history before any database push. Do not reapply the files to an initialized project. The older public marketplace tables are unused. All seeded farms and stock are fictional.
 
 ## Supabase
 
@@ -16,6 +16,8 @@ The hosted project received the six migrations and demo seed below via SQL trans
    - `20261217063840_supplier_storefront.sql` adds private proof storage, application revisions and decisions, supplier notices, category photos and the service-only store command. Verify the supplier-proof bucket is private and no general Storage policy permits direct client access.
    - `20261217124547_shop_availability.sql` adds a signed-in read-only Realtime change feed containing a product UUID and revision only. Load stock and price from an authenticated snapshot. Inventory remains private.
    - `20261217125127_shop_support.sql` stores private requests and admin replies. Use Account → Help and support, or Get help on a specific order. Administrators can open Support inbox to answer. There is a limit of five open requests per customer. Set an appropriate retention policy before accepting real customer data.
+
+   - `20261218051437_owned_demo_farms.sql` allows a demo seller to have an authenticated owner with the same UUID and delivers approval notices to that owner. Mark test applications as demo using a privileged database session before approval. Keep the required Demo • name prefix on resubmission. The existing Route guard excludes demo orders and demo sellers.
 
 2. Keep shop outside exposed schemas. All shop tables have RLS enabled and intentionally have no client policies. Anonymous and authenticated clients have no direct table or RPC grants. Access goes through the Edge Function, which obtains the actor from Supabase Auth and uses a server-held service role for the restricted RPC. Never place the service role or any Razorpay secret in Gradle, the app, repository, screenshots or logs. Keep customer records out of public buckets. Product photographs are public. Removing a listing or image hides it in the store. Clean up obsolete storage objects separately.
 
@@ -40,7 +42,7 @@ The gateway JWT check is disabled **only on this endpoint** because Razorpay can
 
 Run `FarmEasy/supabase/seeds/maharashtra_farms.sql` in the staging SQL editor after the migrations. It provisions 15 demo seller profiles in nine districts and 60 lots with illustrative INR rates, sample harvest dates, grades, stock, wholesale tiers and delivery PINs. Stable IDs allow reruns. Dates reflect initial insertion. Original AI-generated reference illustrations are packaged only in the instrumentation APK under `FarmEasy/app/src/androidTest/assets/produce`. After installing the two APKs below, sign in as the staging admin and run `adb shell am instrument -w -e pilot seedPhotos -e class com.example.farmeasy.FarmPilotTest com.example.farmeasy.test/androidx.test.runner.AndroidJUnitRunner`. This replaces only the 36 numbered JPEGs in shop-images/produce. Rerun the seed SQL to migrate legacy Wikimedia references. The lot fragment is a unique database suffix removed before image loading. Category photos cover the six populated categories. The first product photo represents any new category. Images require network access on first load and do not depict actual lots.
 
-Use Admin to manage demo farms, edit stock and fulfill orders. These profiles have no Supabase Auth logins or shared passwords. They cannot receive transfers. For independent seller permission tests register a second verified account. Use Admin → Hide all demo farms before a real pilot. This suspends farms and archives listings while retaining transaction history. Use a clean database for production.
+Use Admin to manage demo farms, edit stock and fulfill orders. These 15 seed profiles have no Supabase Auth logins or shared passwords. They cannot receive transfers. For independent seller permission tests register a second verified account. Use Admin → Hide all demo farms before a real pilot. This suspends farms and archives listings while retaining transaction history. Use a clean database for production.
 
 Search for Tomato, choose a single farm and enter the displayed bulk minimum in Cart. Select Restaurant and Farm pickup to test collection without sharing a home address. Pickup costs ₹0. Platform fees are ₹0. Prices are per displayed unit. A farm must explicitly allow cash for pickup. Home delivery uses the selected address and seller PIN coverage.
 
@@ -103,6 +105,8 @@ For opt-in device testing use `adb shell am instrument -w -e pilot read -e class
 Shop replaces the former AI Advisor bottom tab. Services → AI Kisan Advisor retains the assistant. Shop → Orders opens compact order history. Track & view shows server events, receipt, cancellation and return options. Admin or Seller → Fulfillment and transactions opens the processing queue.
 
 For the optional signed-in UI checkout use the ShopUiTest command above with `-e checkout demo32`. This **creates a real sandbox reservation** only on the demo tomato lot and requires an empty cart. The tester must complete Razorpay’s mock bank success screen within four minutes. Never use real payment credentials. The separate FarmPilotTest mode `fulfill` requires the exact `pilotOrder` UUID of a captured ₹32 demo pickup owned by the signed-in admin. It persists all four demo fulfillment events. Never use either command against production.
+
+The optional MarketAuditTest modes use a signed-in staging phone. Seller mode opens the demo dashboard without creating products. Admin mode captures UI previews and temporarily adds a single sample tomato to an empty cart for a pickup quote. Review mode approves only the named Kolhapur demo application and must be run only for an authorized test enrollment. Never use real documents for these tests.
 
 The December 2026 staging pilot verified a ₹580 bulk COD pickup, two ₹32 Test Mode captures, duplicate checkout reuse, cancellation, a processed full refund and foreground order updates on a Vivo. One confirmed ₹32 demo order was retained for testing. No live payments or Route payouts were made.
 
