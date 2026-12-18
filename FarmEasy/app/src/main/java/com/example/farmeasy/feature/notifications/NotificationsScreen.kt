@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.notifications
 
+import com.example.farmeasy.ui.localized
+
 import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,7 +35,7 @@ fun NotificationsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Advisory Notifications", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Advisory Notifications"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")

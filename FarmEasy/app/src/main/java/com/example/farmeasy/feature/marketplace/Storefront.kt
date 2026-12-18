@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -36,9 +38,9 @@ internal val ShopColors=lightColorScheme(primary=Leaf,onPrimary=Color.White,prim
 internal fun Long.rupees()=money(this).removeSuffix(".00")
 internal fun RowData.photo()=valuesOf("images").firstOrNull().orEmpty()
 
-@Composable internal fun Small(label:String,color:Color=Muted)=Text(label,color=color,style=MaterialTheme.typography.bodySmall)
+@Composable internal fun Small(label:String,color:Color=Muted)=Text(localized(label),color=color,style=MaterialTheme.typography.bodySmall)
 @Composable internal fun BadgeText(label:String)=Surface(color=Mint,shape=RoundedCornerShape(8.dp)){
-    Text(label,Modifier.padding(horizontal=8.dp,vertical=4.dp),color=Pine,fontWeight=FontWeight.SemiBold,fontSize=12.sp)
+    Text(localized(label),Modifier.padding(horizontal=8.dp,vertical=4.dp),color=Pine,fontWeight=FontWeight.SemiBold,fontSize=12.sp)
 }
 @Composable internal fun Shine(modifier:Modifier){
     val phase by rememberInfiniteTransition(label="loading").animateFloat(0f,1f,infiniteRepeatable(tween(1000),RepeatMode.Reverse),label="pulse")
@@ -62,12 +64,12 @@ internal fun RowData.photo()=valuesOf("images").firstOrNull().orEmpty()
     if(n==0L) OutlinedButton({set(1)},Modifier.fillMaxWidth(),enabled=!vm.busy&&p.num("available")>0,
         border=BorderStroke(1.dp,Leaf),shape=RoundedCornerShape(11.dp),contentPadding=PaddingValues(4.dp),
         colors=ButtonDefaults.outlinedButtonColors(containerColor=Color(0xfff3fff2))){
-        Text(if(p.num("available")>0)"ADD  +" else "Sold out",fontWeight=FontWeight.ExtraBold)
+        Text(localized(if(p.num("available")>0)"ADD  +" else "Sold out"),fontWeight=FontWeight.ExtraBold)
     } else Row(Modifier.fillMaxWidth().background(Leaf,RoundedCornerShape(11.dp)),verticalAlignment=Alignment.CenterVertically){
         TextButton({set(n-1)},Modifier.weight(1f),enabled=!vm.busy,contentPadding=PaddingValues(0.dp)){Text("−",color=Color.White,fontSize=21.sp)}
         Text(n.toString(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
         TextButton({set(n+1)},Modifier.weight(1f),enabled=!vm.busy&&n<minOf(10000L,p.num("available")),contentPadding=PaddingValues(0.dp)){
-            Text("+",color=if(n<p.num("available"))Color.White else Color.LightGray,fontSize=21.sp)}
+            Text(localized("+"),color=if(n<p.num("available"))Color.White else Color.LightGray,fontSize=21.sp)}
     }
 }
 @Composable internal fun Heart(vm:MarketplaceViewModel,p:RowData){
@@ -86,19 +88,19 @@ internal fun RowData.photo()=valuesOf("images").firstOrNull().orEmpty()
                 Box(Modifier.align(Alignment.TopEnd).offset(7.dp,(-8).dp)){Heart(vm,p)}
             }
             Text(p.str("name"),fontSize=15.sp,lineHeight=18.sp,fontWeight=FontWeight.Bold,minLines=2,maxLines=2,overflow=TextOverflow.Ellipsis)
-            Text((if(p.yes("demo"))"Demo · " else "")+farm?.str("district").orEmpty(),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium,color=Muted)
+            Text(localized((if(p.yes("demo"))"Demo · " else "")+farm?.str("district").orEmpty()),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium,color=Muted)
             Row(verticalAlignment=Alignment.CenterVertically){
-                Text(p.rate(p.num("qty")).rupees(),fontWeight=FontWeight.ExtraBold,fontSize=17.sp)
+                Text(localized(p.rate(p.num("qty")).rupees()),fontWeight=FontWeight.ExtraBold,fontSize=17.sp)
                 Small(" / "+p.str("unit"))
             }
             val left=p.num("available")
-            Text(when{
+            Text(localized(when{
                 left<1->"Out of stock"
-                left<5->"Only $left left"
+                left<5->localized("Remaining")+" · $left"
                 p.num("discount")>0->"Save "+p.num("discount").rupees()
                 p.num("bulk_price")>0->"Bulk from "+p.str("bulk_min")+" "+p.str("unit")
                 else->"In stock"
-            },color=Leaf,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }),color=Leaf,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
             Buy(vm,p)
         }
     }
@@ -120,9 +122,9 @@ internal fun LazyListScope.browse(vm:MarketplaceViewModel,list:List<RowData>,hom
         item{Panel{
             if(vm.page=="Saved"){
                 Heading("No matching saved products.")
-                Text("Open a product and choose Save for later to find it here.")
+                Text(localized("Open a product and choose Save for later to find it here."))
                 Action("Browse products"){vm.go("Shop")}
-            }else Text("No matching products. Try a different search or filter.")
+            }else Text(localized("No matching products. Try a different search or filter."))
         }}
         return
     }
@@ -134,10 +136,10 @@ internal fun LazyListScope.browse(vm:MarketplaceViewModel,list:List<RowData>,hom
             Card(onClick={open(hero.id)},colors=CardDefaults.cardColors(containerColor=Color(0xff164c34),contentColor=Color.White),shape=RoundedCornerShape(22.dp)){
                 Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Text("BULK SPECIAL",color=Color(0xffdaf792),style=MaterialTheme.typography.labelMedium)
+                        Text(localized("BULK SPECIAL"),color=Color(0xffdaf792),style=MaterialTheme.typography.labelMedium)
                         Text(hero.str("name"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                        Text(money(hero.num("bulk_price"))+" / "+hero.str("unit")+" from "+hero.str("bulk_min")+" "+hero.str("unit"),style=MaterialTheme.typography.bodyMedium)
-                        Text("Shop this lot  →",color=Color(0xffdaf792),fontWeight=FontWeight.Bold)
+                        Text(localized(money(hero.num("bulk_price"))+" / "+hero.str("unit")+" from "+hero.str("bulk_min")+" "+hero.str("unit")),style=MaterialTheme.typography.bodyMedium)
+                        Text(localized("Shop this lot  →"),color=Color(0xffdaf792),fontWeight=FontWeight.Bold)
                     }
                     Box(Modifier.width(100.dp)){ProduceImage(hero.valuesOf("images").firstOrNull().orEmpty(),hero.str("name"),100)}
                 }
@@ -150,7 +152,7 @@ internal fun LazyListScope.browse(vm:MarketplaceViewModel,list:List<RowData>,hom
                     row.forEach{cat->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).clickable{choose(cat)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             ProduceImage(photos.str(cat).ifEmpty{list.first{it.str("category")==cat}.valuesOf("images").firstOrNull().orEmpty()},cat,72)
-                            Text(cat,style=MaterialTheme.typography.labelMedium,minLines=2,textAlign=TextAlign.Center,modifier=Modifier.padding(top=5.dp))
+                            Text(localized(cat),style=MaterialTheme.typography.labelMedium,minLines=2,textAlign=TextAlign.Center,modifier=Modifier.padding(top=5.dp))
                         }
                     }
                     repeat(3-row.size){Spacer(Modifier.weight(1f))}

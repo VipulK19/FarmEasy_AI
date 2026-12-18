@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.recommendations
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,7 +30,7 @@ fun RecommendationScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Smart Recommendations", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Smart Recommendations"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -57,7 +59,7 @@ fun RecommendationScreen(
                     FilterChip(
                         selected = uiState.selectedCategory == cat,
                         onClick = { onEvent(RecommendationUiEvent.CategorySelected(cat)) },
-                        label = { Text(cat) }
+                        label = { Text(localized(cat)) }
                     )
                 }
             }

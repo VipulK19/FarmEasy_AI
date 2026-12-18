@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.dashboard
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,7 +63,7 @@ fun ServicesScreen(
                 .padding(Spacing.medium)
         ) {
             Text(
-                text = "Farming & Crop Care",
+                text = localized("Farming & Crop Care"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -75,7 +77,7 @@ fun ServicesScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Marketplace & Schemes",
+                text = localized("Marketplace & Schemes"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -89,7 +91,7 @@ fun ServicesScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Assistant & Alerts",
+                text = localized("Assistant & Alerts"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -132,13 +134,13 @@ private fun ServiceCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.title,
+                    text = localized(item.title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = item.description,
+                    text = localized(item.description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

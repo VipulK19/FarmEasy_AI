@@ -66,6 +66,6 @@ class SchemeViewModel(
     }
 
     private fun filterSchemes(query: String) {
-        _uiState.update { state -> state.copy(schemes = allSchemes.filter { it.matches(query) }) }
+        _uiState.update { state -> state.copy(schemes = allSchemes.filter { it.matches(query) || com.example.farmeasy.ui.matchesTranslation(query, it.title, it.category, it.access, it.benefitSummary) }) }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.soil
 
+import com.example.farmeasy.ui.localized
+
 import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -31,7 +33,7 @@ fun SoilAssessmentScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Soil Health & NPK", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Soil Health & NPK"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -55,7 +57,7 @@ fun SoilAssessmentScreen(
                 .padding(Spacing.medium)
         ) {
             Text(
-                text = "Enter soil test parameters (from your Soil Health Card or lab report) to generate tailored fertilizer doses.",
+                text = localized("Enter soil test parameters (from your Soil Health Card or lab report) to generate tailored fertilizer doses."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -175,7 +177,7 @@ fun SoilAssessmentScreen(
             if (uiState.history.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(
-                    text = "Previous Soil Assessments (${uiState.history.size})",
+                    text = localized("Previous Soil Assessments (${uiState.history.size})"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -184,7 +186,7 @@ fun SoilAssessmentScreen(
                     FarmEasyCard {
                         WrappingCardRow {
                             Text(
-                                text = "Crop: ${item.parameters.intendedCrop}",
+                                text = localized("Crop: ${item.parameters.intendedCrop}"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -196,13 +198,13 @@ fun SoilAssessmentScreen(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "pH ${item.parameters.ph} | N: ${item.parameters.nitrogen} | P: ${item.parameters.phosphorus} | K: ${item.parameters.potassium}",
+                            text = localized("pH ${item.parameters.ph} | N: ${item.parameters.nitrogen} | P: ${item.parameters.phosphorus} | K: ${item.parameters.potassium}"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = item.fertilityClass,
+                            text = localized(item.fertilityClass),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -237,7 +239,7 @@ private fun SoilResultSection(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "FERTILITY REPORT",
+                        text = localized("FERTILITY REPORT"),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -260,13 +262,13 @@ private fun SoilResultSection(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = assessment.fertilityClass,
+                text = localized(assessment.fertilityClass),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                text = "Organic Carbon Status: ${assessment.organicCarbonStatus}",
+                text = localized("Organic Carbon Status: ${assessment.organicCarbonStatus}"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -274,7 +276,7 @@ private fun SoilResultSection(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Agronomic Nutrient Management Plan:",
+                text = localized("Agronomic Nutrient Management Plan:"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -287,7 +289,7 @@ private fun SoilResultSection(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Highly Compatible Crop Rotations:",
+                text = localized("Highly Compatible Crop Rotations:"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )

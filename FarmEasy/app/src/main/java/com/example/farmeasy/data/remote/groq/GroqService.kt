@@ -51,7 +51,7 @@ class GroqService(private val client: HttpClient, private val auth: AuthReposito
                     401, 403 -> "Please sign in again and complete your profile."
                     429 -> "This limit resets in about $minutes min. Saved answers still work."
                     422 -> "No clear speech detected. Try again closer to the microphone."
-                    else -> if (payload is ByteArray) "Whisper unavailable. Try phone recognition." else
+                    else -> if (payload is ByteArray) "Online voice input unavailable. Try phone recognition." else
                         "The advisor is temporarily unavailable. Try again later."
                 })
             }

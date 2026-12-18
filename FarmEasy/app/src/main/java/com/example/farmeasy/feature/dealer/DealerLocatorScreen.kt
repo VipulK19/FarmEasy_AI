@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.dealer
 
+import com.example.farmeasy.ui.localized
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -34,7 +36,7 @@ fun DealerLocatorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Agri Dealer Locator", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Agri Dealer Locator"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -150,7 +152,7 @@ private fun DealerCard(
             ) {
                 Icon(imageVector = Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Call")
+                Text(localized("Call"))
             }
 
             Button(
@@ -159,7 +161,7 @@ private fun DealerCard(
             ) {
                 Icon(imageVector = Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Map Directions")
+                Text(localized("Map Directions"))
             }
         }
     }

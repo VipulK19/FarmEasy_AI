@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.weather
 
+import com.example.farmeasy.ui.localized
+
 import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,7 +32,8 @@ fun WeatherScreen(
     onEvent: (WeatherUiEvent) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    fun t(en: String, hi: String, mr: String) = when (uiState.language) {
+    val appLanguage = com.example.farmeasy.ui.LocalAppLanguage.current
+    fun t(en: String, hi: String, mr: String) = when (appLanguage) {
         "Hindi" -> hi
         "Marathi" -> mr
         else -> en
@@ -82,7 +85,7 @@ fun WeatherScreen(
                     }
                     if (changing || (!uiState.isLoading && uiState.weather.lastUpdated == 0L)) {
                         com.example.farmeasy.ui.components.PlacePicker(
-                            initial = uiState.home?.locality.orEmpty(), allowNearby = true, language = uiState.language
+                            initial = uiState.home?.locality.orEmpty(), allowNearby = true, language = appLanguage
                         ) {
                             changing = false
                             onEvent(WeatherUiEvent.LocationSelected(it))
@@ -108,13 +111,13 @@ fun WeatherScreen(
             item {
                 WrappingCardRow {
                     Text(
-                        text = if (uiState.weather.isCached) "Cached forecast" else "Open-Meteo forecast",
+                        text = localized(if (uiState.weather.isCached) "Cached forecast" else "Open-Meteo forecast"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Updated: $formattedTime",
+                        text = localized("Updated: $formattedTime"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -133,17 +136,17 @@ fun WeatherScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Agrochemical Spray Window Advisory",
+                            text = localized("Agrochemical Spray Window Advisory"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (uiState.weather.precipitationMm > 2.0 || uiState.weather.windSpeedKmh > 18.0)
+                        text = localized(if (uiState.weather.precipitationMm > 2.0 || uiState.weather.windSpeedKmh > 18.0)
                             "UNFAVORABLE: High wind or rain forecasted. Spraying now may cause chemical runoff or drift loss."
                         else
-                            "Current readings show limited rain and wind. Check the hourly forecast, product label and local agricultural guidance before spraying.",
+                            "Current readings show limited rain and wind. Check the hourly forecast, product label and local agricultural guidance before spraying."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -165,7 +168,7 @@ fun WeatherScreen(
             if (uiState.weather.forecast.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Daily Forecast (Next 7 Days)",
+                        text = localized("Daily Forecast (Next 7 Days)"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -185,13 +188,13 @@ fun WeatherScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = item.dayOfWeek,
+                                text = localized(item.dayOfWeek),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.width(60.dp)
                             )
                             Text(
-                                text = item.weatherCondition,
+                                text = localized(item.weatherCondition),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

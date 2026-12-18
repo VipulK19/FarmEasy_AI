@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.disease
 
+import com.example.farmeasy.ui.localized
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -33,12 +35,13 @@ fun DiseaseDetectionScreen(
     onEvent: (DiseaseUiEvent) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    fun t(en: String, hi: String, mr: String) = when (uiState.language) {
+    val appLanguage = com.example.farmeasy.ui.LocalAppLanguage.current
+    fun t(en: String, hi: String, mr: String) = when (appLanguage) {
         "Hindi" -> hi
         "Marathi" -> mr
         else -> en
     }
-    val crops = remember(uiState.language) {
+    val crops = remember(appLanguage) {
         linkedMapOf(
             "corn" to t("Maize (corn)", "मक्का", "मका"),
             "sugarcane" to t("Sugarcane", "गन्ना", "ऊस"),
@@ -213,13 +216,13 @@ fun DiseaseDetectionScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = if (uiState.imageUriString != null) t("Change photo", "फोटो बदलें", "फोटो बदला") else t("Choose from gallery", "गैलरी से चुनें", "गॅलरीतून निवडा"),
+                        text = localized(if (uiState.imageUriString != null) t("Change photo", "फोटो बदलें", "फोटो बदला") else t("Choose from gallery", "गैलरी से चुनें", "गॅलरीतून निवडा")),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (uiState.imageUriString != null) t("Ready", "तैयार", "तयार") else "JPG or PNG",
+                        text = localized(if (uiState.imageUriString != null) t("Ready", "तैयार", "तयार") else "JPG or PNG"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -250,7 +253,7 @@ fun DiseaseDetectionScreen(
                             onEvent(DiseaseUiEvent.CropSelected(null))
                         })
                         crops.forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                            DropdownMenuItem(text = { Text(localized(label)) }, onClick = {
                                 expanded = false
                                 onEvent(DiseaseUiEvent.CropSelected(id))
                             })
@@ -259,9 +262,7 @@ fun DiseaseDetectionScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            Text(t("NVIDIA and, if needed, Groq process your photo and available district and weather details. FarmEasy saves the photo and report privately to your account.",
-                "NVIDIA और ज़रूरत पड़ने पर Groq आपकी फोटो और उपलब्ध जिले व मौसम की जानकारी जाँचेंगे। फोटो और रिपोर्ट आपके निजी खाते में सहेजे जाएँगे।",
-                "NVIDIA आणि गरज पडल्यास Groq तुमचा फोटो आणि उपलब्ध जिल्हा व हवामानाची माहिती तपासतील. फोटो आणि अहवाल तुमच्या खाजगी खात्यात जतन होतील."),
+            Text(com.example.farmeasy.ui.privacyReminder(),
                 style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(8.dp))
             PrimaryButton(
@@ -283,7 +284,7 @@ fun DiseaseDetectionScreen(
                         "AI सेवा व्यस्त है। इसी फोटो से $delay बाद फिर प्रयास करें।",
                         "AI सेवा व्यस्त आहे. याच फोटोसह $delay नंतर पुन्हा प्रयत्न करा.")
                 }
-                Text(message, modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
+                Text(localized(message), modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
             }
             if (uiState.isAnalyzing) Text(t("Checking the photo and preparing advice…", "फोटो की जाँच और सलाह तैयार हो रही है…", "फोटो तपासून सल्ला तयार करत आहोत…"))
             if (uiState.errorMessage != null) {
@@ -359,7 +360,7 @@ fun DiseaseDetectionScreen(
                         }
                         Text(listOf(crop, scene, part).filter(String::isNotBlank).joinToString(" · "), color = MaterialTheme.colorScheme.primary)
                         if (report.farmerCrop != null) Text(t("Crop selected by you", "आपकी चुनी हुई फसल", "तुम्ही निवडलेले पीक"), style = MaterialTheme.typography.bodySmall)
-                        Text(status, style = MaterialTheme.typography.labelLarge)
+                        Text(localized(status), style = MaterialTheme.typography.labelLarge)
                         Text(p.conditionName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         if (!report.saved && report.status != "local") Text(t("Report ready, but saving failed.", "रिपोर्ट सहेजी नहीं गई।", "अहवाल जतन झाला नाही."), color = StatusWarning)
                         p.confidence?.let {

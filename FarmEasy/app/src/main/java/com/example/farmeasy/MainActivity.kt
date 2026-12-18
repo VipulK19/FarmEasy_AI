@@ -108,11 +108,14 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
             }
             val signedIn = farmer
             if (signedIn == null) {
+                val language = getSharedPreferences("farmeasy_prefs", MODE_PRIVATE).getString("app_language", null) ?: "English"
+                androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides language) {
                 FarmEasyTheme(darkTheme = isSystemInDarkTheme()) {
                     PhoneAuthScreen(app.auth, restoring, restoreFailed, googleError, emailReturnCount, linkFailed) { uri: Uri ->
                         googleError = null
                         startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
                     }
+                }
                 }
                 return@setContent
             }
@@ -123,7 +126,9 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
                 )
                 val useDarkTheme = preferences.isDarkMode || isSystemInDarkTheme()
                 FarmEasyTheme(darkTheme = useDarkTheme) {
-                    FarmEasyNavGraph(appContainer = container)
+                    androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides preferences.selectedLanguage) {
+                        FarmEasyNavGraph(appContainer = container)
+                    }
                 }
             }
         }

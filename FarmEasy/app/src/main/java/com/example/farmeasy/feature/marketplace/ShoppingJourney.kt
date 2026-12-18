@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -36,14 +38,14 @@ internal fun LazyListScope.productDetails(vm:MarketplaceViewModel,p:RowData,regi
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     Heading(p.rate(p.num("qty")).rupees())
-                    if(p.num("discount")>0)Text(p.num("price").rupees(),textDecoration=TextDecoration.LineThrough,color=Muted)
+                    if(p.num("discount")>0)Text(localized(p.num("price").rupees()),textDecoration=TextDecoration.LineThrough,color=Muted)
                     Small("Per "+p.str("unit")+" · "+p.num("available")+" left")
                 }
                 Box(Modifier.width(122.dp)){Buy(vm,p)}
             }
             if(p.num("bulk_price")>0){
                 val minimum=p.num("bulk_min")
-                Text("Bulk · "+p.num("bulk_price").rupees()+" each from $minimum "+p.str("unit"),color=Leaf)
+                Text(localized("Bulk · "+p.num("bulk_price").rupees()+" each from $minimum "+p.str("unit")),color=Leaf)
                 if(p.num("qty")<minimum&&seller.id!=d.str("uid"))Action("Set quantity to $minimum",!vm.busy&&p.num("available")>=minimum){
                     vm.run("cart",fields("id" to p.id,"qty" to minimum))
                 }
@@ -57,8 +59,8 @@ internal fun LazyListScope.productDetails(vm:MarketplaceViewModel,p:RowData,regi
         Heading(seller.str("name"))
         Text(seller.str("district")+", "+seller.str("state"))
         if(!seller.yes("demo")&&seller.str("bio").isNotBlank())Small(seller.str("bio"))
-        Text(if(zone!=null)"Delivery to "+region.str("pin")+" · "+zone.num("fee").rupees() else if(region.str("pin").isBlank())"Select an address to check delivery" else "Home delivery unavailable for this PIN")
-        if(seller.str("pickup").isNotBlank())Text("Free pickup · "+seller.str("pickup"))
+        Text(localized(if(zone!=null)"Delivery to "+region.str("pin")+" · "+zone.num("fee").rupees() else if(region.str("pin").isBlank())"Select an address to check delivery" else "Home delivery unavailable for this PIN"))
+        if(seller.str("pickup").isNotBlank())Text(localized("Free pickup · "+seller.str("pickup")))
         Action("Explore this farm"){farm(seller.str("name"))}
     }}
     val more=d.rows("products").filter{it.id!=p.id && it.str("seller")==seller.id&&it.yes("listed")&&it.num("available")>0}
@@ -79,7 +81,7 @@ internal fun LazyListScope.account(vm:MarketplaceViewModel,go:(String)->Unit){
         pages.forEach{page->
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().clickable{go(page)}.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-                Text(when(page){"Seller"->"Sell on FarmEasy";"Saved"->"Saved products";"Help"->"Help and support";else->page},Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+                Text(localized(when(page){"Seller"->"Sell on FarmEasy";"Saved"->"Saved products";"Help"->"Help and support";else->page}),Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
                 Icon(Icons.Default.ChevronRight,null,tint=Muted)
             }
         }
@@ -93,14 +95,14 @@ internal fun LazyListScope.support(vm:MarketplaceViewModel,go:(String)->Unit){
         if(order!=null)BadgeText("Order "+order.take(8))
         var message by remember{mutableStateOf("")}
         Small("Only you and FarmEasy administrators can see your request. Never include passwords or bank details.")
-        OutlinedTextField(message,{message=it.take(500)},Modifier.fillMaxWidth(),label={Text("What happened?")},minLines=2)
+        OutlinedTextField(message,{message=it.take(500)},Modifier.fillMaxWidth(),label={Text(localized("What happened?"))},minLines=2)
         Action("Send request",!vm.busy&&message.trim().length>=5){vm.run("support",fields("id" to order,"body" to message.trim()))}
     }}
     items(vm.data.rows("support"),key={it.id}){ticket->Panel{
         val order=ticket.str("purchase").take(8)
         Small(ticket.str("created").take(10)+if(order.isEmpty())"" else " · Order $order")
         Text(ticket.str("question"))
-        if(ticket.str("answer").isNotBlank())BadgeText(ticket.str("answer"))
+        if(ticket.str("answer").isNotBlank())Text(ticket.str("answer"))
         else if(vm.data.yes("admin")){
             var reply by remember{mutableStateOf("")}
             Field("Administrator reply",reply){reply=it.take(500)}
@@ -109,14 +111,14 @@ internal fun LazyListScope.support(vm:MarketplaceViewModel,go:(String)->Unit){
     }}
     item {Panel{
         Heading("Help with an order")
-        Text("Open your order to check payment, cancel eligible items or request a full return within seven days of delivery.")
+        Text(localized("Open your order to check payment, cancel eligible items or request a full return within seven days of delivery."))
         Action("Choose order"){go("Orders")}
         HorizontalDivider()
         Heading("Payment still pending?")
-        Text("Check payment status in Orders before paying again. Unpaid reservations expire after 15 minutes. This store uses test payments only.")
+        Text(localized("Check payment status in Orders before paying again. Unpaid reservations expire after 15 minutes. This store uses test payments only."))
         HorizontalDivider()
         Heading("Delivery or pickup")
-        Text("Each order comes from one farm. Delivery depends on the selected PIN. Pickup is available only when the seller offers it.")
+        Text(localized("Each order comes from one farm. Delivery depends on the selected PIN. Pickup is available only when the seller offers it."))
         Action("Manage addresses"){go("Addresses")}
         Action("Refresh updates",!vm.busy){vm.run("snapshot",next="Updates")}
     }}
@@ -127,7 +129,7 @@ internal fun LazyListScope.orderHistory(vm:MarketplaceViewModel){
     val selected=orders.find{it.id==vm.orderId}
     if(selected!=null){
         purchases(vm,listOf(selected),false)
-        item{Row{Action("All orders"){vm.go("Orders")};TextButton({vm.go("Help")}){Text("Get help")}}}
+        item{Row{Action("All orders"){vm.go("Orders")};TextButton({vm.go("Help")}){Text(localized("Get help"))}}}
         return
     }
     if(orders.isEmpty())item{Panel{Heading("No orders yet.");Action("Start shopping"){vm.go("Shop")}}}
@@ -143,11 +145,11 @@ internal fun LazyListScope.orderHistory(vm:MarketplaceViewModel){
                     Text(lines.joinToString(", "){it.str("name")},maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
                     Small("Order "+o.id.take(8)+" · "+o.str("created").take(10))
                 }
-                Text(o.num("total").rupees(),fontWeight=FontWeight.Bold)
+                Text(localized(o.num("total").rupees()),fontWeight=FontWeight.Bold)
             }
             Row{
                 Action("Track & view"){vm.orderId=o.id}
-                if(o.str("status")=="pending")TextButton({vm.orderId=o.id}){Text("Payment")}
+                if(o.str("status")=="pending")TextButton({vm.orderId=o.id}){Text(localized("Payment"))}
             }
         }
     }

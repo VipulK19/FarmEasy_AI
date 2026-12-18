@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -44,11 +46,11 @@ internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,sel
                 }
                 Box(Modifier.width(112.dp)){Buy(vm,p)}
             }
-            if(!p.yes("listed")||p.num("available")<qty)Text("Unavailable · Reduce quantity or remove",color=MaterialTheme.colorScheme.error)
+            if(!p.yes("listed")||p.num("available")<qty)Text(localized("Unavailable · Reduce quantity or remove"),color=MaterialTheme.colorScheme.error)
             Row(Modifier.horizontalScroll(rememberScrollState())){
-                TextButton({bulk=!bulk}){Text("Edit quantity")}
-                TextButton({vm.run("wish",fields("id" to p.id,"save" to !p.yes("saved")))}){Text(if(p.yes("saved"))"Unsave" else "Save")}
-                TextButton({vm.run("cart",fields("id" to p.id,"qty" to 0))}){Text("Remove")}
+                TextButton({bulk=!bulk}){Text(localized("Edit quantity"))}
+                TextButton({vm.run("wish",fields("id" to p.id,"save" to !p.yes("saved")))}){Text(localized(if(p.yes("saved"))"Unsave" else "Save"))}
+                TextButton({vm.run("cart",fields("id" to p.id,"qty" to 0))}){Text(localized("Remove"))}
             }
             if(bulk){
                 var typed by remember(qty){mutableStateOf(qty.toString())}
@@ -65,7 +67,7 @@ internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,sel
         Heading("How will you receive it?")
         LaunchedEffect(pickup){if(!pickup)vm.pickup=false}
         if(pickup)Choices(listOf("Home delivery","Farm pickup"),if(vm.pickup)"Farm pickup" else "Home delivery"){vm.pickup=it=="Farm pickup";vm.quote=empty}
-        if(pickup&&vm.pickup)Text("Free pickup · "+farm.str("pickup"))
+        if(pickup&&vm.pickup)Text(localized("Free pickup · "+farm.str("pickup")))
         else {
             if(selected!=null){
                 Text(selected.address())
@@ -76,10 +78,10 @@ internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,sel
         }
         var buyerMenu by remember{mutableStateOf(false)}
         Box {
-            TextButton({buyerMenu=true}){Text("Buying for · "+vm.buyerType+"  ▾")}
+            TextButton({buyerMenu=true}){Text(localized("Buying for · "+vm.buyerType+"  ▾"))}
             DropdownMenu(buyerMenu,{buyerMenu=false}){
                 listOf("Household","Retailer","Restaurant","Wholesaler").forEach {kind->
-                    DropdownMenuItem(text={Text(kind)},onClick={vm.buyerType=kind;buyerMenu=false})
+                    DropdownMenuItem(text={Text(localized(kind))},onClick={vm.buyerType=kind;buyerMenu=false})
                 }
             }
         }
@@ -92,11 +94,11 @@ internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,sel
     val address=!vm.pickup&&(selected==null||vm.data.rows("zones").none{it.str("seller")==cart.first().str("seller")&&it.str("pin")==selected.str("pin")})
     Button({if(address)vm.go("Addresses") else vm.run("quote")},Modifier.fillMaxWidth().padding(12.dp).heightIn(min=52.dp),
         enabled=!vm.busy&&cart.all{it.yes("listed")&&it.num("available")>=it.num("qty")},shape=RoundedCornerShape(14.dp)){
-        Text(if(vm.busy)"Updating…" else if(address)"Choose delivery address" else "Review bill & payment  →",fontWeight=FontWeight.Bold)
+        Text(localized(if(vm.busy)"Updating…" else if(address)"Choose delivery address" else "Review bill & payment  →"),fontWeight=FontWeight.Bold)
     }
 }
 @Composable private fun Charge(label:String,amount:Long){
-    Row(Modifier.fillMaxWidth()){Text(label,Modifier.weight(1f));Text(money(amount),fontWeight=FontWeight.SemiBold)}
+    Row(Modifier.fillMaxWidth()){Text(localized(label),Modifier.weight(1f));Text(money(amount),fontWeight=FontWeight.SemiBold)}
 }
 internal fun LazyListScope.checkout(vm:MarketplaceViewModel){
     val q=vm.quote
@@ -104,7 +106,7 @@ internal fun LazyListScope.checkout(vm:MarketplaceViewModel){
     item {Panel{
         BadgeText(if(q.yes("pickup"))"Farm pickup" else "Deliver to")
         Text(if(q.yes("pickup"))q.obj("address").str("line") else q.obj("address").address())
-        TextButton({vm.go("Cart")}){Text("Change delivery or items")}
+        TextButton({vm.go("Cart")}){Text(localized("Change delivery or items"))}
     }}
     item {Panel{
         Heading("Bill summary")
@@ -135,13 +137,13 @@ internal fun LazyListScope.checkout(vm:MarketplaceViewModel){
     val methods=listOfNotNull(if(vm.data.yes("online"))"Razorpay" else null,if(q.yes("cod"))"Cash" else null)
     var method by remember(q){mutableStateOf(methods.firstOrNull().orEmpty())}
     Column(Modifier.padding(14.dp)){
-        if(methods.isEmpty()){Text("No payment method available. Change delivery.");return@Column}
-        Text("Payment method",fontWeight=FontWeight.Bold)
+        if(methods.isEmpty()){Text(localized("No payment method available. Change delivery."));return@Column}
+        Text(localized("Payment method"),fontWeight=FontWeight.Bold)
         Choices(methods,method){method=it}
         Small(if(method=="Cash")"Test order · No cash changes hands" else "Razorpay Test Mode · No real money")
         Spacer(Modifier.height(8.dp))
         Button({vm.run("place",fields("method" to if(method=="Cash")"cod" else "online"))},Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=!vm.busy,shape=RoundedCornerShape(14.dp)){
-            Text(if(vm.busy)"Confirming…" else (if(method=="Cash")"Place cash order" else "Pay with Razorpay")+" · "+money(q.num("total")))
+            Text(localized(if(vm.busy)"Confirming…" else (if(method=="Cash")"Place cash order" else "Pay with Razorpay")+" · "+money(q.num("total"))))
         }
     }
 }
@@ -153,7 +155,7 @@ internal fun LazyListScope.checkout(vm:MarketplaceViewModel){
         Row(verticalAlignment=Alignment.CenterVertically){
             Icon(Icons.Default.CheckCircle,null,tint=if(index==0)Leaf else Muted,modifier=Modifier.size(20.dp))
             Column(Modifier.padding(start=12.dp)){
-                Text(t.str("status").replace('_',' ').uppercase(),fontWeight=FontWeight.SemiBold)
+                Text(localized(t.str("status").replace('_',' ').uppercase()),fontWeight=FontWeight.SemiBold)
                 Small(orderTime(t.str("at"))+"  "+t.str("note"))
             }
         }
@@ -179,7 +181,7 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
         var note by remember(o.id,status){mutableStateOf("")}
         Panel {
             if(o.yes("demo")) Small("DEMO ORDER",Leaf)
-            Text((if(o.yes("pickup"))"Farm pickup" else "Home delivery")+" • "+o.str("buyer_type"))
+            Text(localized((if(o.yes("pickup"))"Farm pickup" else "Home delivery")+" • "+o.str("buyer_type")))
             BadgeText(status.replace('_',' ').uppercase()+" • "+money(o.num("total")))
             var reference by remember{mutableStateOf(false)}
             Small("Order #"+o.id.take(8)+" · "+o.str("created").take(10))
@@ -190,17 +192,17 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
             Text(vm.data.rows("sellers").find{it.id==o.str("seller")}?.str("name").orEmpty())
             if(o.obj("address").isNotEmpty()) Text(if(o.yes("pickup"))o.obj("address").str("line") else o.obj("address").address())
             if(manage){
-                Text("Platform fee "+money(o.num("platform_fee")))
-                if(o.str("paid").isNotEmpty() && status=="delivered")Text("Farmer proceeds "+money(o.num("total")-o.num("platform_fee")))
-                if(o.str("settlement").isNotEmpty()) Text(o.str("settlement")+" "+o.str("transfer"))
+                Text(localized("Platform fee "+money(o.num("platform_fee"))))
+                if(o.str("paid").isNotEmpty() && status=="delivered")Text(localized("Farmer proceeds "+money(o.num("total")-o.num("platform_fee"))))
+                if(o.str("settlement").isNotEmpty()) Text(localized(o.str("settlement")+" "+o.str("transfer")))
                 if(!o.yes("demo") && o.str("method")=="online" && status=="delivered" && vm.data.yes("admin") && vm.data.yes("route"))
                     Action("Check or initiate test Route transfer"){vm.run("route",id)}
             }
             o.rows("lines").forEach{l->
-                Text(l.str("name")+" / "+l.str("unit")+" × "+l.str("qty")+" • "+money(l.num("qty")*l.num("price")))
+                Text(localized(l.str("name")+" / "+l.str("unit")+" × "+l.str("qty")+" • "+money(l.num("qty")*l.num("price"))))
                 if(!manage && status=="delivered") key(l.str("product")){
                     var rating by remember{mutableStateOf(false)}
-                    TextButton({rating=!rating}){Text(if(rating)"Close review" else "Rate this product")}
+                    TextButton({rating=!rating}){Text(localized(if(rating)"Close review" else "Rate this product"))}
                     if(rating){
                     var stars by remember{mutableStateOf("5")}
                     var review by remember{mutableStateOf("")}
@@ -211,16 +213,16 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
             }
             }
             Small("Delivery "+money(o.num("shipping"))+ (if(o.num("coupon")>0)" · Coupon −"+money(o.num("coupon")) else "")+" · "+o.str("method"))
-            TextButton({reference=!reference}){Text(if(reference)"Hide reference" else "Full order reference")}
+            TextButton({reference=!reference}){Text(localized(if(reference)"Hide reference" else "Full order reference"))}
             if(reference)androidx.compose.foundation.text.selection.SelectionContainer{Text(o.id)}
             if(manage){
                 Timeline(o)
             }
             o.rows("payments").forEach { p->
                 Heading("Test transaction • "+p.str("status"))
-                Text(p.id+" • "+money(p.num("amount"))+" • "+p.str("at").take(10))
+                Text(localized(p.id+" • "+money(p.num("amount"))+" • "+p.str("at").take(10)))
                 if(p.str("refund").isNotBlank()){
-                    Text("Refund "+p.str("refund")+" "+p.str("refund_id"))
+                    Text(localized("Refund "+p.str("refund")+" "+p.str("refund_id")))
                     if(manage && p.str("refund")!="processed"){
                         val cash=o.str("method")=="cod"
                         if(cash)Field("Admin • cash repayment reference",note){note=it}
@@ -270,9 +272,9 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
                     }
                     var confirm by remember{mutableStateOf(false)}
                     Action(label,!vm.busy){confirm=true}
-                    if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text(label+"?")},
-                        confirmButton={TextButton({confirm=false;vm.run("transition",fields("id" to o.id,"target" to target,"note" to note))}){Text("Confirm")}},
-                        dismissButton={TextButton({confirm=false}){Text("Go back")}})
+                    if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text(localized(label)+"?")},
+                        confirmButton={TextButton({confirm=false;vm.run("transition",fields("id" to o.id,"target" to target,"note" to note))}){Text(localized("Confirm"))}},
+                        dismissButton={TextButton({confirm=false}){Text(localized("Go back"))}})
                 }
             }
         }

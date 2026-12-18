@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.auth
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,7 +39,7 @@ fun RegisterScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Farmer Registration", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Farmer Registration"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -54,7 +56,7 @@ fun RegisterScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = "Create your farmer profile to receive tailored advisory.",
+                text = localized("Create your farmer profile to receive tailored advisory."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

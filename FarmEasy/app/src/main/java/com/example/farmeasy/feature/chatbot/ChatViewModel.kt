@@ -51,7 +51,7 @@ class ChatViewModel(
     private fun loadMessagesAndPreferences() {
         viewModelScope.launch {
             preferencesRepository.getPreferences().collect { prefs ->
-                _uiState.update { it.copy(selectedLanguage = prefs.selectedLanguage) }
+                _uiState.update { it.copy(selectedLanguage = prefs.chatLanguage) }
             }
         }
 
@@ -67,7 +67,7 @@ class ChatViewModel(
             is ChatUiEvent.InputChanged -> _uiState.update { it.copy(inputPrompt = event.text) }
             is ChatUiEvent.LanguageSelected -> {
                 _uiState.update { it.copy(selectedLanguage = event.language) }
-                viewModelScope.launch { preferencesRepository.updateLanguage(event.language) }
+                viewModelScope.launch { preferencesRepository.updateChatLanguage(event.language) }
             }
             is ChatUiEvent.SuggestionClicked -> {
                 _uiState.update { it.copy(inputPrompt = event.prompt) }

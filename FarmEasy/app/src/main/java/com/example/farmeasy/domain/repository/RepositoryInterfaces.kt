@@ -79,6 +79,8 @@ interface NotificationRepository {
 
 interface PreferencesRepository {
     fun getPreferences(): Flow<UserPreferences>
+    suspend fun updateChatLanguage(language: String)
+    suspend fun updateVoiceLanguage(language: String)
     suspend fun updateLanguage(language: String)
     suspend fun updateDarkMode(isDark: Boolean)
     suspend fun updateVoiceEnabled(enabled: Boolean)

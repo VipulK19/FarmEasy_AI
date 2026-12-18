@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.chatbot
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -40,19 +42,20 @@ fun ChatScreen(
     uiState: ChatUiState,
     onEvent: (ChatUiEvent) -> Unit
 ) {
-    val t = remember(uiState.selectedLanguage) { com.example.farmeasy.ui.components.AdvisorText(uiState.selectedLanguage) }
-    val suggestedQuestions = remember(t) {
+    val t = com.example.farmeasy.ui.components.AdvisorText(com.example.farmeasy.ui.LocalAppLanguage.current)
+    val responseText = remember(uiState.selectedLanguage) { com.example.farmeasy.ui.components.AdvisorText(uiState.selectedLanguage) }
+    val suggestedQuestions = remember(responseText) {
         listOf(
-            t("Why are my tomato leaves turning yellow?",
+            responseText("Why are my tomato leaves turning yellow?",
                 "मेरे टमाटर के पौधों की पत्तियाँ पीली क्यों पड़ रही हैं?",
                 "माझ्या टोमॅटोची पाने पिवळी का पडत आहेत?"),
-            t("How much fertilizer should I use when wheat starts tillering?",
+            responseText("How much fertilizer should I use when wheat starts tillering?",
                 "गेहूँ में कल्ले निकलते समय कितनी खाद डालूँ?",
                 "गव्हाला फुटवे येताना किती खत द्यावे?"),
-            t("How can I protect cotton from pink bollworm organically?",
+            responseText("How can I protect cotton from pink bollworm organically?",
                 "कपास को गुलाबी सुंडी से जैविक तरीकों से कैसे बचाऊँ?",
                 "कपाशीवरील गुलाबी बोंडअळीचे जैविक नियंत्रण कसे करावे?"),
-            t("How do I apply for PM-KISAN?",
+            responseText("How do I apply for PM-KISAN?",
                 "पीएम किसान योजना के लिए आवेदन कैसे करूँ?",
                 "पीएम किसान योजनेसाठी अर्ज कसा करावा?")
         )
@@ -90,7 +93,7 @@ fun ChatScreen(
                 title = "AI Kisan Advisor",
                 actions = {
                     if (uiState.isSpeaking) {
-                        TextButton(onClick = { onEvent(ChatUiEvent.StopSpeaking) }) { Text("Stop") }
+                        TextButton(onClick = { onEvent(ChatUiEvent.StopSpeaking) }) { Text(localized("Stop")) }
                     }
                     IconButton(enabled = !uiState.isLoading, onClick = { onEvent(ChatUiEvent.ShowClearDialog) }) {
                         Icon(imageVector = Icons.Default.DeleteOutline, contentDescription = "Clear Chat")
@@ -112,9 +115,7 @@ fun ChatScreen(
                         com.example.farmeasy.ui.components.LanguageChoices(uiState.selectedLanguage) {
                             onEvent(ChatUiEvent.LanguageSelected(it))
                         }
-                        Text(t("NVIDIA or Groq receives your question and recent chat context. Omit personal details.",
-                            "सवाल और पिछला संवाद NVIDIA या Groq को भेजे जाते हैं। निजी जानकारी न लिखें।",
-                            "प्रश्न व मागील संवाद NVIDIA किंवा Groq कडे पाठवला जातो. वैयक्तिक माहिती लिहू नका."),
+                        Text(com.example.farmeasy.ui.privacyReminder(),
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -189,8 +190,8 @@ fun ChatScreen(
 
             uiState.errorMessage?.let { message ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { onEvent(ChatUiEvent.DismissError) }) { Text("Dismiss") }
+                    Text(localized(message), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { onEvent(ChatUiEvent.DismissError) }) { Text(localized("Dismiss")) }
                 }
             }
             // Input Bar
@@ -301,7 +302,7 @@ private fun TypingIndicatorBubble() {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "AI Kisan Advisor is formulating response",
+                    text = localized("AI Kisan Advisor is formulating response"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
@@ -351,7 +352,7 @@ private fun ChatMessageBubble(
                         TextButton(onClick = onSpeak) {
                             Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Read aloud")
+                            Text(localized("Read aloud"))
                         }
                     }
                     Text(

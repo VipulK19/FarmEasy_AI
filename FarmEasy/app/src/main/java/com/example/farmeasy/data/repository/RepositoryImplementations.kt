@@ -361,6 +361,8 @@ class PreferencesRepositoryImpl(
     private val preferencesDataStore: PreferencesDataStore
 ) : PreferencesRepository {
     override fun getPreferences(): Flow<UserPreferences> = preferencesDataStore.preferencesFlow
+    override suspend fun updateChatLanguage(language: String) = preferencesDataStore.setChatLanguage(language)
+    override suspend fun updateVoiceLanguage(language: String) = preferencesDataStore.setVoiceLanguage(language)
     override suspend fun updateLanguage(language: String) = preferencesDataStore.setLanguage(language)
     override suspend fun updateDarkMode(isDark: Boolean) = preferencesDataStore.setDarkMode(isDark)
     override suspend fun updateVoiceEnabled(enabled: Boolean) = preferencesDataStore.setVoiceEnabled(enabled)

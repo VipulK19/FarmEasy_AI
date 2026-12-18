@@ -1,5 +1,7 @@
 package com.example.farmeasy.ui.components
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -38,7 +40,7 @@ fun FarmEasyTopBar(
     TopAppBar(
         title = {
             Text(
-                text = title,
+                text = localized(title),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
@@ -126,7 +128,7 @@ fun FarmEasyBottomNavigation(
                 },
                 label = {
                     Text(
-                        text = item.label,
+                        text = localized(item.label),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelMedium,
                         fontSize = 11.sp
@@ -165,7 +167,7 @@ fun NetworkStatusIndicator(isOnline: Boolean) {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Offline Mode — Operating from local cache",
+                    text = localized("Offline Mode — Operating from local cache"),
                     color = Color.White,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -175,7 +177,7 @@ fun NetworkStatusIndicator(isOnline: Boolean) {
 }
 
 @Composable
-fun LanguageChoices(selected: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
+fun LanguageChoices(selected: String, enabled: Boolean = true, nativeNames: Boolean = false, onSelect: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
@@ -185,7 +187,7 @@ fun LanguageChoices(selected: String, enabled: Boolean = true, onSelect: (String
                 selected = selected == language,
                 enabled = enabled,
                 onClick = { onSelect(language) },
-                label = { Text(language, maxLines = 1, softWrap = false) }
+                label = { Text(if (nativeNames) when(language) { "Hindi" -> "हिन्दी"; "Marathi" -> "मराठी"; else -> language } else language, maxLines = 1, softWrap = false) }
             )
         }
     }

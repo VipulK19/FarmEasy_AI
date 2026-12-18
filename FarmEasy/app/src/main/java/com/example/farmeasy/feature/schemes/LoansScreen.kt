@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.schemes
 
+import com.example.farmeasy.ui.localized
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -35,12 +37,12 @@ fun LoansScreen(
 ) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
-    val loans = uiState.loans.filter { it.matches(query) }
+    val loans = uiState.loans.filter { it.matches(query) || com.example.farmeasy.ui.matchesTranslation(query, it.schemeName, it.eligibilityCriteria) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Agri Loans & Credit", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Agri Loans & Credit"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -59,13 +61,13 @@ fun LoansScreen(
         ) {
             item {
                 Text(
-                    text = "Farm credit options • Reviewed ${FarmerCatalog.reviewed}",
+                    text = localized("Farm credit options • Reviewed ${FarmerCatalog.reviewed}"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Ask the bank for your annual rate, fees and repayment dates. Approval and final terms depend on the bank.",
+                    text = localized("Ask the bank for your annual rate, fees and repayment dates. Approval and final terms depend on the bank."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -74,7 +76,7 @@ fun LoansScreen(
             item {
                 FarmSearchBar(query, { query = it }, "Search KCC, dairy, tractor…")
             }
-            if (loans.isEmpty()) item { Text("No matching loans. Try a crop, bank or loan type.") }
+            if (loans.isEmpty()) item { Text(localized("No matching loans. Try a crop, bank or loan type.")) }
             items(loans, key = { it.id }) { loan ->
                 LoanCard(
                     loan = loan,
@@ -102,7 +104,7 @@ private fun LoanCard(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = loan.schemeName,
+            text = localized(loan.schemeName),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -114,10 +116,10 @@ private fun LoanCard(
             color = MaterialTheme.colorScheme.primaryContainer
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("Interest rate", style = MaterialTheme.typography.labelMedium)
+                Text(localized("Interest rate"), style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = loan.interestRate,
+                    text = localized(loan.interestRate),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -126,14 +128,14 @@ private fun LoanCard(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "Loan amount • ${loan.maximumAmount}",
+            text = localized("Loan amount • ${loan.maximumAmount}"),
             style = MaterialTheme.typography.bodyMedium
         )
 
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Tenure: ${loan.tenure}",
+            text = localized("Tenure: ${loan.tenure}"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -141,7 +143,7 @@ private fun LoanCard(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Eligibility: ${loan.eligibilityCriteria}",
+            text = localized("Eligibility: ${loan.eligibilityCriteria}"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -155,7 +157,7 @@ private fun LoanCard(
         ) {
             Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("View bank details")
+            Text(localized("View bank details"))
         }
     }
 }

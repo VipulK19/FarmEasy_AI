@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -18,11 +20,11 @@ import androidx.compose.ui.platform.LocalContext
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton({expanded=true},Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium){
-            Text(value.ifBlank{title},Modifier.weight(1f),fontWeight=FontWeight.Bold)
+            Text(localized(value.ifBlank{title}),Modifier.weight(1f),fontWeight=FontWeight.Bold)
             Text("▾")
         }
         DropdownMenu(expanded,{expanded=false}){
-            options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={change(option);expanded=false})}
+            options.forEach{option->DropdownMenuItem(text={Text(localized(option))},onClick={change(option);expanded=false})}
         }
     }
 }
@@ -36,7 +38,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
     val pending=sellers.filter{it.str("status")=="pending"}
     if(admin)item {
         Heading("Supplier applications · "+pending.size+" pending")
-        if(pending.isEmpty())Text("No applications waiting for review.")
+        if(pending.isEmpty())Text(localized("No applications waiting for review."))
         Action("Support inbox · "+d.rows("support").count{it.str("answer").isBlank()}+" open"){vm.go("Help")}
     }
     if(!admin && own.str("status") !in listOf("approved","suspended")){
@@ -46,7 +48,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             val waiting=own.str("status")=="pending" && proof!=null
             Panel{
                 Heading(if(waiting)"Awaiting review" else if(own.isEmpty())"Sell with FarmEasy" else "Update application")
-                if(own.str("status")=="rejected")Text("Rejected · "+proof?.str("reason"))
+                if(own.str("status")=="rejected")Text(localized("Rejected · "+proof?.str("reason")))
                 if(proof!=null){
                     Action("Preview private proof",!vm.busy){vm.run("document",fields("id" to uid))}
                     if(vm.documentId==uid && vm.documentUrl.isNotBlank()){
@@ -54,10 +56,10 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             model=coil.request.ImageRequest.Builder(LocalContext.current).data(vm.documentUrl)
                                 .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).build(),
                             contentDescription="Your private proof",modifier=Modifier.fillMaxWidth().heightIn(max=280.dp),
-                            loading={CircularProgressIndicator()},error={Text("Tap preview again to reload.")})
+                            loading={CircularProgressIndicator()},error={Text(localized("Tap preview again to reload."))})
                     }
                 }
-                if(waiting)Text(own.str("name")+" · We’ll post the decision in Updates.")
+                if(waiting)Text(localized(own.str("name")+" · We’ll post the decision in Updates."))
                 else {
                     var kind by rememberSaveable{mutableStateOf(own.str("kind").ifBlank{"Farmer"})}
                     var name by rememberSaveable{mutableStateOf(own.str("name"))}
@@ -69,7 +71,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                     Field("District",district){district=it.take(80)}
                     Field("State",state){state=it.take(80)}
                     Field("What do you grow or supply?",bio){bio=it.take(450)}
-                    Text("Upload one photo of farm or business proof for private review. Cover personal ID and bank numbers. Use sample documents in test mode.")
+                    Text(localized("Upload one photo of farm or business proof for private review. Cover personal ID and bank numbers. Use sample documents in test mode."))
                     Action(if(proof==null)"Upload proof" else "Replace proof",!vm.busy){photo("supplier-proof")}
                     Action(if(own.isEmpty())"Submit for approval" else "Resubmit",!vm.busy&&proof!=null&&listOf(name,state,district).all{it.trim().length>=2}){
                         vm.run("register",fields("name" to name,"district" to district,"state" to state,"bio" to bio,"kind" to kind))
@@ -84,7 +86,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
         Column(Modifier.testTag("application-"+seller.id)){
         Panel{
             Heading(seller.str("name").removePrefix("Demo • "))
-            Text(seller.str("kind")+" · "+seller.str("district")+", "+seller.str("state"))
+            Text(localized(seller.str("kind")+" · "+seller.str("district")+", "+seller.str("state")))
             Text(seller.str("bio"))
             if(seller.yes("demo"))BadgeText("Demo · No payouts")
             else if(seller.id!=uid)Small("Account "+seller.id)
@@ -102,16 +104,16 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                                 .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).build(),
                             contentDescription="Application proof",
                             modifier=androidx.compose.ui.Modifier.fillMaxWidth(),
-                            loading={CircularProgressIndicator()},error={Text("Reload document to retry.")},
+                            loading={CircularProgressIndicator()},error={Text(localized("Reload document to retry."))},
                             success={ val imageScope=this; Column {
                                 imageScope.SubcomposeAsyncImageContent()
-                                FilterChip(reviewed,{reviewed=!reviewed},{Text(if(seller.yes("demo"))"I reviewed the sample" else "I verified this document")})
+                                FilterChip(reviewed,{reviewed=!reviewed},{Text(localized(if(seller.yes("demo"))"I reviewed the sample" else "I verified this document"))})
                             } })
                     }
                     Action(if(seller.yes("demo"))"Approve demo seller" else "Approve supplier",reviewed&&!vm.busy){
                         vm.run("approval",fields("id" to seller.id,"revision" to app.str("revision"),"target" to "approved"))
                     }
-                }else Text("Missing proof. Request a new submission.")
+                }else Text(localized("Missing proof. Request a new submission."))
                 Field("Reason if rejecting",reason){reason=it.take(300)}
                 Action("Reject application",reason.trim().length>=4&&!vm.busy){
                     vm.run("approval",fields("id" to seller.id,"revision" to app?.str("revision"),"target" to "rejected","reason" to reason.trim()))
@@ -129,7 +131,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 listOf("Orders" to orders.size.toString(),"Captured" to payments.filter{it.str("status")=="captured"}.sumOf{it.num("amount")}.rupees(),"Refunds" to payments.filter{it.str("status")=="refunded"}.sumOf{it.num("amount")}.rupees()).forEach{(title,value)->
                     Surface(Modifier.weight(1f),shape=MaterialTheme.shapes.medium,color=Mint){
-                        Column(Modifier.padding(8.dp)){ Small(title);Text(value,fontWeight=FontWeight.Bold,color=Pine) }
+                        Column(Modifier.padding(8.dp)){ Small(title);Text(localized(value),fontWeight=FontWeight.Bold,color=Pine) }
                     }
                 }
             }
@@ -138,7 +140,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
             if(admin && sellers.any{it.yes("demo") && it.str("status")=="approved"}){
                 var retire by remember{mutableStateOf(false)}
                 Action("Hide all demo farms"){retire=true}
-                if(retire) AlertDialog(onDismissRequest={retire=false},title={Text("Suspend demo accounts and archive their listings?")},confirmButton={TextButton({retire=false;vm.run("retire_demo")}){Text("Hide demos")}},dismissButton={TextButton({retire=false}){Text("Keep")}})
+                if(retire) AlertDialog(onDismissRequest={retire=false},title={Text(localized("Suspend demo accounts and archive their listings?"))},confirmButton={TextButton({retire=false;vm.run("retire_demo")}){Text(localized("Hide demos"))}},dismissButton={TextButton({retire=false}){Text(localized("Keep"))}})
             }
         }
     }
@@ -158,7 +160,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                         vm.run("approval",fields("id" to id,"target" to target))
                     }
                 }
-                TextButton({expanded=!expanded}){Text(if(expanded)"Close" else "Manage store")}
+                TextButton({expanded=!expanded}){Text(localized(if(expanded)"Close" else "Manage store"))}
             }
             if(expanded && seller.str("status")=="approved"){
                 var tab by remember{mutableStateOf("Listings")}
@@ -168,7 +170,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             pair.forEach{label->
                                 Surface(onClick={tab=label},modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.medium,
                                     color=if(label==tab)Leaf else Fog,contentColor=if(label==tab)androidx.compose.ui.graphics.Color.White else Pine){
-                                    Text(label,Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                    Text(localized(label),Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }
                         }
@@ -181,7 +183,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                         var cash by remember{mutableStateOf(seller.yes("pickup_cod"))}
                         Field("Public farm profile",bio){bio=it}
                         Field("Public pickup point and hours • blank to disable",pickup){pickup=it}
-                        FilterChip(cash,{cash=!cash},{Text("Accept cash at pickup")})
+                        FilterChip(cash,{cash=!cash},{Text(localized("Accept cash at pickup"))})
                         Action("Save farm"){vm.run("farm",fields("seller" to id,"bio" to bio,"pickup" to pickup,"pickup_cod" to cash))}
                     }
                     "Delivery" -> {
@@ -190,13 +192,13 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                         var cod by remember{mutableStateOf(false)}
                         Field("Serviceable PIN",pin){pin=it}
                         Field("Delivery charge ₹",fee){fee=it}
-                        FilterChip(cod,{cod=!cod},{Text(if(cod)"COD enabled" else "Enable COD")})
+                        FilterChip(cod,{cod=!cod},{Text(localized(if(cod)"COD enabled" else "Enable COD"))})
                         Action("Save delivery rule",validPin(pin)&&paise(fee)!=null){
                             vm.run("zone",fields("seller" to id,"pin" to pin,"fee" to paise(fee),"cod" to cod))
                         }
                         d.rows("zones").filter{it.str("seller")==id}.forEach{z->
-                            Text(z.str("pin")+" • "+money(z.num("fee"))+if(z.yes("cod"))" • COD" else "")
-                            TextButton({vm.run("remove_zone",fields("seller" to id,"pin" to z.str("pin")))}){Text("Remove PIN")}
+                            Text(localized(z.str("pin")+" • "+money(z.num("fee"))+if(z.yes("cod"))" • COD" else ""))
+                            TextButton({vm.run("remove_zone",fields("seller" to id,"pin" to z.str("pin")))}){Text(localized("Remove PIN"))}
                         }
                     }
                     "Coupons" -> {
@@ -208,14 +210,14 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             vm.run("coupon",fields("seller" to id,"code" to code,"amount" to paise(amount)))
                         }
                         d.rows("coupons").filter{it.str("seller")==id}.forEach{c->
-                            Text(c.str("code")+" • "+money(c.num("amount"))+" until "+c.str("expires").take(10))
-                            TextButton({vm.run("remove_coupon",fields("seller" to id,"code" to c.str("code")))}){Text("Remove coupon")}
+                            Text(localized(c.str("code")+" • "+money(c.num("amount"))+" until "+c.str("expires").take(10)))
+                            TextButton({vm.run("remove_coupon",fields("seller" to id,"code" to c.str("code")))}){Text(localized("Remove coupon"))}
                         }
                     }
                     else -> {
                         var edit by remember{mutableStateOf<RowData?>(null)}
                         if(edit==null){
-                            Button({edit=empty},Modifier.fillMaxWidth()){Text("+  Create product")}
+                            Button({edit=empty},Modifier.fillMaxWidth()){Text(localized("+  Create product"))}
                             if(d.rows("products").none{it.str("seller")==id})Small("No listings yet. Add your first product and choose a photo before saving.")
                         }
                         edit?.let { p->key(p){
@@ -224,7 +226,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                                 keys.forEach{k->put(k,if(k in listOf("price","discount"))money(p.num(k)).drop(1) else p.str(k))}
                             }}
                             var category by remember{mutableStateOf(p.str("category"))}
-                            Text(if(p.isEmpty())"New listing" else "Edit listing",fontWeight=FontWeight.Bold)
+                            Text(localized(if(p.isEmpty())"New listing" else "Edit listing"),fontWeight=FontWeight.Bold)
                             val context=LocalContext.current.applicationContext
                             var selected by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
                             val picker=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->
@@ -234,9 +236,9 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                                 Action(if(selected==null)"Choose product photo" else "Change selected photo",!vm.busy){picker.launch(imageOnly())}
                                 selected?.let { uri ->
                                     coil.compose.SubcomposeAsyncImage(model=uri,contentDescription="Selected product photo",
-                                        modifier=Modifier.fillMaxWidth().height(150.dp),error={Text("Cannot preview. Choose another image.")})
+                                        modifier=Modifier.fillMaxWidth().height(150.dp),error={Text(localized("Cannot preview. Choose another image."))})
                                     Small("Saving adds this photo to your public listing.")
-                                    TextButton({selected=null},enabled=!vm.busy){Text("Remove selection")}
+                                    TextButton({selected=null},enabled=!vm.busy){Text(localized("Remove selection"))}
                                 }
                             }
                             SellerPicker("Choose product category",category,d.valuesOf("categories")){category=it}
@@ -266,19 +268,19 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                                     "bulk_price" to paise(bulk),"bulk_min" to minimum.toInt(),"price" to price,"discount" to discount,"stock" to stock,"previous" to p.num("stock")),
                                     photo=selected?.let{context to it},onSaved={edit=null})
                             }
-                            TextButton({edit=null}){Text("Close editor")}
+                            TextButton({edit=null}){Text(localized("Close editor"))}
                         }}
                         d.rows("products").filter{it.str("seller")==id}.forEach{p->
                             HorizontalDivider()
                             Heading(p.str("name")+" • "+money(p.net()))
-                            Text(if(p.yes("active"))"Available ${p.num("available")} of ${p.num("stock")}" else "Archived")
+                            Text(localized(if(p.yes("active"))"Available ${p.num("available")} of ${p.num("stock")}" else "Archived"))
                             Action("Edit or relist"){edit=p}
                             Action("Upload product image",!vm.busy&&p.valuesOf("images").size<6){photo(p.id)}
                             p.valuesOf("images").forEachIndexed{i,path->
                                 ProduceImage(path,p.str("name"))
-                                TextButton({vm.run("remove_image",fields("id" to p.id,"path" to path))}){Text("Remove image ${i+1}")}
+                                TextButton({vm.run("remove_image",fields("id" to p.id,"path" to path))}){Text(localized("Remove image ${i+1}"))}
                             }
-                            if(p.yes("active")) TextButton({vm.run("archive",fields("id" to p.id))}){Text("Delete listing")}
+                            if(p.yes("active")) TextButton({vm.run("archive",fields("id" to p.id))}){Text(localized("Delete listing"))}
                         }
                     }
                 }

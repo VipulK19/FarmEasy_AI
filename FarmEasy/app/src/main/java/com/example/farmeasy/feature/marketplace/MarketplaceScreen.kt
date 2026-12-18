@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -32,16 +34,16 @@ import com.example.farmeasy.MainActivity
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
-@Composable internal fun Heading(text:String) = Text(text,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold)
+@Composable internal fun Heading(text:String) = Text(localized(text),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold)
 @Composable internal fun Field(label:String,value:String,change:(String)->Unit) {
-    OutlinedTextField(value,change,label={ Text(label) },modifier=Modifier.fillMaxWidth(),singleLine=true)
+    OutlinedTextField(value,change,label={ Text(localized(label)) },modifier=Modifier.fillMaxWidth(),singleLine=true)
 }
 @Composable internal fun Action(label:String,enabled:Boolean=true,action:()->Unit) {
-    FilledTonalButton(action,enabled=enabled,shape=RoundedCornerShape(12.dp)) { Text(label) }
+    FilledTonalButton(action,enabled=enabled,shape=RoundedCornerShape(12.dp)) { Text(localized(label)) }
 }
 @Composable internal fun Choices(list:List<String>,current:String,change:(String)->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        list.forEach { FilterChip(current==it,{change(it)},{Text(it)}) }
+        list.forEach { FilterChip(current==it,{change(it)},{Text(localized(it))}) }
     }
 }
 internal fun RowData.address() = listOf("recipient","phone","line","district","state","pin").joinToString(", "){ str(it) }
@@ -58,7 +60,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
         (max==null||p.net()<=max) && (!onlyPickup||!sellers[seller]?.str("pickup").isNullOrEmpty()) &&
         p.yes("listed") && (!saved || p.yes("saved")) && (!deliver || seller in zones) &&
         (category=="All" || category==p.str("category")) &&
-        (p.str("name")+" "+p.str("description")+" "+p.str("category")+" "+sellers[seller]?.str("name")).contains(query.trim(),true)
+        (com.example.farmeasy.ui.matchesTranslation(query, p.str("category")) || (p.str("name")+" "+p.str("description")+" "+p.str("category")+" "+sellers[seller]?.str("name")).contains(query.trim(),true))
     }
     return when(sort) {
         "Low price" -> products.sortedBy{it.net()}
@@ -172,9 +174,9 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                 Choices(listOf("Any grade","Premium","Grade A","Grade B","Standard"),grade){grade=it}
                 Choices(listOf("All districts")+d.rows("sellers").map{it.str("district")}.distinct().sorted(),district){district=it}
                 Field("Maximum ₹ per unit",maximum){if(it.isBlank()||paise(it)!=null)maximum=it}
-                FilterChip(onlyPickup,{onlyPickup=!onlyPickup},{Text("Farm pickup available")})
-                if(validPin(region.str("pin")))FilterChip(deliver,{deliver=!deliver},{Text("Delivers to my PIN")})
-                Row {TextButton({reset()}){Text("Clear all")};Button({filters=false}){Text("Show results")}}
+                FilterChip(onlyPickup,{onlyPickup=!onlyPickup},{Text(localized("Farm pickup available"))})
+                if(validPin(region.str("pin")))FilterChip(deliver,{deliver=!deliver},{Text(localized("Delivers to my PIN"))})
+                Row {TextButton({reset()}){Text(localized("Clear all"))};Button({filters=false}){Text(localized("Show results"))}}
             }
         }
         Scaffold(topBar={
@@ -182,8 +184,8 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                 Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
                     if(!home)IconButton({back()}){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
                     Column(Modifier.weight(1f).clickable(enabled=browsing&&detail==""){go("Addresses")}.padding(start=6.dp)){
-                        Text(title,fontWeight=FontWeight.ExtraBold,fontSize=if(home)22.sp else 18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Text(if(browsing&&detail=="")"$address ▾" else "Test store · No real charges",fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Pine)
+                        Text(localized(title),fontWeight=FontWeight.ExtraBold,fontSize=if(home)22.sp else 18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(localized(if(browsing&&detail=="")"$address ▾" else "Test store · No real charges"),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=Pine)
                     }
                     if(home&&d.yes("admin"))IconButton({go("Admin")}){Icon(Icons.Default.AdminPanelSettings,"Admin")}
                     if(browsing&&detail==""){
@@ -195,7 +197,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                 if(browsing && detail==""){
                     Row(Modifier.padding(horizontal=12.dp).padding(bottom=6.dp).fillMaxWidth().background(Fog.copy(alpha=.92f),RoundedCornerShape(16.dp)),verticalAlignment=Alignment.CenterVertically){
                         TextField(query,{query=it;type="All"},Modifier.weight(1f),singleLine=true,
-                            placeholder={Text("Search products or sellers",maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp)},
+                            placeholder={Text(localized("Search products or sellers"),maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp)},
                             leadingIcon={Icon(Icons.Default.Search,null)},
                             colors=TextFieldDefaults.colors(focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent))
                         if(query.isNotEmpty())IconButton({query=""}){Icon(Icons.Default.Close,"Clear search")}
@@ -204,11 +206,11 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                     if(home){
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             listOf("All","Vegetables","Fruits","Grains","Pulses","Spices","Organic produce").filter{it=="All"||it in categories}.forEach{cat->
-                                TextButton({choose(cat)}){Text(cat,fontWeight=FontWeight.Bold,color=Pine)}
+                                TextButton({choose(cat)}){Text(localized(cat),fontWeight=FontWeight.Bold,color=Pine)}
                             }
                         }
                     }
-                    if(hasFilters)TextButton({reset()}){Text("Clear filters")}
+                    if(hasFilters)TextButton({reset()}){Text(localized("Clear filters"))}
                 }
                 if(vm.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -219,10 +221,10 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                         Box(Modifier.width(36.dp)){ProduceImage(cart.first().photo(),"Cart preview",36)}
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)){
-                            Text("Cart ($count)",fontWeight=FontWeight.Bold)
-                            Text(money(cart.sumOf{it.rate(it.num("qty"))*it.num("qty")}),fontSize=12.sp)
+                            Text(localized("Cart ($count)"),fontWeight=FontWeight.Bold)
+                            Text(localized(money(cart.sumOf{it.rate(it.num("qty"))*it.num("qty")})),fontSize=12.sp)
                         }
-                        Text("View cart  →",fontWeight=FontWeight.Bold)
+                        Text(localized("View cart  →"),fontWeight=FontWeight.Bold)
                     }
                 }
                 if(page=="Cart"&&detail=="")CartAction(vm,cart,selected)
@@ -231,8 +233,8 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
             }
         }){pad->
             Column(Modifier.padding(pad).fillMaxSize()){
-                if(vm.liveUpdate.isNotBlank())TextButton({go("Updates")}){Text(vm.liveUpdate)}
-                if(vm.message.isNotBlank()) Text(vm.message,Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold)
+                if(vm.liveUpdate.isNotBlank())TextButton({go("Updates")}){Text(localized(vm.liveUpdate))}
+                if(vm.message.isNotBlank()) Text(localized(vm.message),Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold)
                 if(d.isEmpty()){
                     if(vm.busy)repeat(4){Shine(Modifier.fillMaxWidth().height(138.dp).padding(12.dp))}
                     else Action("Retry"){vm.run("snapshot")}
@@ -243,7 +245,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                                 Column(Modifier.fillMaxWidth().background(if(category==cat)Mint else Color.White).clickable{choose(cat)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally){
                                     if(cat=="All")Icon(Icons.Default.GridView,null)
                                     else ProduceImage(d.obj("categoryPhotos").str(cat).ifBlank{products.find{it.str("category")==cat}?.photo().orEmpty()},cat,50)
-                                    Text(cat,fontSize=11.sp,lineHeight=14.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold)
+                                    Text(localized(cat),fontSize=11.sp,lineHeight=14.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold)
                                 }
                             }
                         }
@@ -252,14 +254,14 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                     LaunchedEffect(page,detail,category,type,query,vm.orderId){listState.scrollToItem(0)}
                     LazyColumn(Modifier.weight(1f).fillMaxHeight(),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(if(category!="All"&&browsing)8.dp else 14.dp)){
                         when{
-                            detail!="" -> if(selectedProduct==null)item{Text("Listing unavailable")} else productDetails(vm,selectedProduct,region,::open){name->go("Shop");query=name}
+                            detail!="" -> if(selectedProduct==null)item{Text(localized("Listing unavailable"))} else productDetails(vm,selectedProduct,region,::open){name->go("Shop");query=name}
                             browsing -> {
                                 val list=catalog(d,query,category,sort,page=="Saved",deliver && validPin(region.str("pin")),grade,district,paise(maximum),onlyPickup)
                                 if(home)item{
                                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                                         BadgeText("Demo · Test only")
                                         Spacer(Modifier.weight(1f))
-                                        TextButton({go("Saved")}){Icon(Icons.Default.FavoriteBorder,null,Modifier.size(18.dp));Text(" Saved")}
+                                        TextButton({go("Saved")}){Icon(Icons.Default.FavoriteBorder,null,Modifier.size(18.dp));Text(" "+localized("Saved"))}
                                         IconButton({go("Cart")}){Icon(Icons.Default.ShoppingBag,"Cart")}
                                     }
                                 }
@@ -275,7 +277,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                             page=="Account" -> account(vm,::go)
                             page=="Help" -> support(vm,::go)
                             page=="Updates" -> {
-                                if(d.rows("notices").isEmpty())item{Text("Order updates will appear here.")}
+                                if(d.rows("notices").isEmpty())item{Text(localized("Order updates will appear here."))}
                                 items(d.rows("notices")){n->Panel{
                                     Heading(n.str("status").replace('_',' '))
                                     Small(n.str("created").take(16).replace('T',' ')+" UTC")
@@ -305,7 +307,7 @@ private fun LazyListScope.addresses(vm:MarketplaceViewModel,returnTo:String){
         val addresses=vm.data.rows("addresses")
         var form by remember{mutableStateOf(addresses.isEmpty())}
         var remove by remember{mutableStateOf("")}
-        if(remove!="")AlertDialog(onDismissRequest={remove=""},title={Text("Remove address?")},confirmButton={TextButton({vm.run("delete_address",fields("id" to remove));remove=""}){Text("Remove")}},dismissButton={TextButton({remove=""}){Text("Keep")}})
+        if(remove!="")AlertDialog(onDismissRequest={remove=""},title={Text(localized("Remove address?"))},confirmButton={TextButton({vm.run("delete_address",fields("id" to remove));remove=""}){Text(localized("Remove"))}},dismissButton={TextButton({remove=""}){Text(localized("Keep"))}})
         if(!form)Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
         Action("Add address"){edit=empty;form=true}
         addresses.forEach { a->
@@ -315,8 +317,8 @@ private fun LazyListScope.addresses(vm:MarketplaceViewModel,returnTo:String){
                 Small(a.str("phone")+" · "+a.str("state"))
                 if(a.yes("selected"))BadgeText("Selected") else Action("Deliver here"){vm.run("select_address",fields("id" to a.id),returnTo)}
                 Row {
-                    TextButton({edit=a;form=true}){Text("Edit")}
-                    TextButton({remove=a.id}){Text("Remove")}
+                    TextButton({edit=a;form=true}){Text(localized("Edit"))}
+                    TextButton({remove=a.id}){Text(localized("Remove"))}
                 }
             }
         }
@@ -330,13 +332,13 @@ private fun LazyListScope.addresses(vm:MarketplaceViewModel,returnTo:String){
                     Field(label,values.getValue(k)){values[k]=it}
                 }
                 val valid=validPin(values.getValue("pin"))&&values.getValue("phone").matches(Regex("[6-9][0-9]{9}"))&&keys.all{values.getValue(it).trim().length>=2}&&values.getValue("line").trim().length>=5
-                if(!valid)Text("Complete all fields with a 10-digit mobile and a valid PIN.")
+                if(!valid)Text(localized("Complete all fields with a 10-digit mobile and a valid PIN."))
                 Action("Save and select",valid&&!vm.busy){
                     val same=addresses.firstOrNull{a->keys.all{k->a.str(k).equals(values[k]?.trim(),true)}}
                     if(same!=null)vm.run("select_address",fields("id" to same.id),returnTo)
                     else vm.run("address",fields("id" to edit.id.ifEmpty{null},*values.map{it.key to it.value.trim()}.toTypedArray()),returnTo)
                 }
-                if(addresses.isNotEmpty())TextButton({edit=empty;form=false}){Text("Cancel")}
+                if(addresses.isNotEmpty())TextButton({edit=empty;form=false}){Text(localized("Cancel"))}
             }
         }
     }

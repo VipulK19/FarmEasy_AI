@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.dashboard
 
+import com.example.farmeasy.ui.localized
+
 import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -56,7 +58,7 @@ fun DashboardScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Namaste, ${uiState.farmer?.name?.split(" ")?.firstOrNull() ?: "Kisan"}!",
+                        text = localized("Namaste, ${uiState.farmer?.name?.split(" ")?.firstOrNull() ?: "Kisan"}!"),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -85,14 +87,14 @@ fun DashboardScreen(
             ) {
                 Icon(Icons.Default.WbSunny, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Check my village weather")
+                Text(localized("Check my village weather"))
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             // Quick Actions Section
             Text(
-                text = "Smart Advisory Actions",
+                text = localized("Smart Advisory Actions"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -169,7 +171,7 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "My Farm Parcels (${uiState.farms.size})",
+                            text = localized("My Farm Parcels (${uiState.farms.size})"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -185,7 +187,7 @@ fun DashboardScreen(
 
                 val totalArea = uiState.farms.sumOf { it.areaInAcres }
                 Text(
-                    text = "Total cultivated acreage: ${"%.1f".format(totalArea)} Acres across ${uiState.farms.size} registered plots.",
+                    text = localized("Total cultivated area") + " · " + "%.1f".format(totalArea) + " " + localized("Acres"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -197,12 +199,12 @@ fun DashboardScreen(
             if (uiState.recommendations.isNotEmpty()) {
                 WrappingCardRow {
                     Text(
-                        text = "Prioritized Field Advisory",
+                        text = localized("Prioritized Field Advisory"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = { onNavigate(Screen.Recommendations.route) }) {
-                        Text("View All")
+                        Text(localized("View All"))
                     }
                 }
 
@@ -221,7 +223,7 @@ fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Decision-Support Notice: Predictions and advisory are generated via AI and agronomic models. Always observe certified pesticide label safety guidelines.",
+                    text = localized("Decision-Support Notice: Predictions and advisory are generated via AI and agronomic models. Always observe certified pesticide label safety guidelines."),
                     modifier = Modifier.padding(12.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -264,13 +266,13 @@ private fun QuickActionCard(
             )
             Column {
                 Text(
-                    text = title,
+                    text = localized(title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = iconTint
                 )
                 Text(
-                    text = subtitle,
+                    text = localized(subtitle),
                     style = MaterialTheme.typography.labelSmall,
                     color = iconTint.copy(alpha = 0.8f)
                 )

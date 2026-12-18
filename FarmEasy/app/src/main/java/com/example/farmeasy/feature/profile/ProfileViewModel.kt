@@ -35,6 +35,7 @@ sealed interface ProfileUiEvent {
     data class SupabaseKeyChanged(val key: String) : ProfileUiEvent
     data class GroqKeyChanged(val key: String) : ProfileUiEvent
     object SaveBackendConfig : ProfileUiEvent
+    data class AppLanguage(val language: String) : ProfileUiEvent
     object ShowLogoutDialog : ProfileUiEvent
     object DismissLogoutDialog : ProfileUiEvent
     object LogoutConfirmed : ProfileUiEvent
@@ -77,6 +78,7 @@ class ProfileViewModel(
 
     fun onEvent(event: ProfileUiEvent) {
         when (event) {
+            is ProfileUiEvent.AppLanguage -> viewModelScope.launch { preferencesRepository.updateLanguage(event.language) }
             is ProfileUiEvent.DarkModeToggled -> viewModelScope.launch { preferencesRepository.updateDarkMode(event.enabled) }
             is ProfileUiEvent.DemoModeToggled -> viewModelScope.launch { preferencesRepository.updateDemoMode(event.enabled) }
             is ProfileUiEvent.ShowBackendDialog -> _uiState.update { it.copy(showBackendConfigDialog = true) }

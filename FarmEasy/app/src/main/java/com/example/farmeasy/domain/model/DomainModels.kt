@@ -265,6 +265,8 @@ data class AppNotification(
 data class UserPreferences(
     val isDarkMode: Boolean = false,
     val selectedLanguage: String = "English",
+    val chatLanguage: String = "English",
+    val voiceLanguage: String = "English",
     val isVoiceEnabled: Boolean = true,
     val isDemoModeActive: Boolean = true,
     val supabaseUrl: String = "",

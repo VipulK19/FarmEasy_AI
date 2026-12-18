@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.profile
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,11 +36,11 @@ fun ProfileScreen(
         Scaffold { padding ->
             Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextButton(onClick = { editing = false }, enabled = !uiState.isSavingProfile) { Text("Back") }
+                TextButton(onClick = { editing = false }, enabled = !uiState.isSavingProfile) { Text(localized("Back")) }
                 com.example.farmeasy.feature.auth.ProfileForm(farmer.phone, uiState.isSavingProfile, farmer) {
                     onEvent(ProfileUiEvent.SaveProfile(it))
                 }
-                uiState.profileError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                uiState.profileError?.let { Text(localized(it), color = MaterialTheme.colorScheme.error) }
             }
         }
         return
@@ -65,6 +67,13 @@ fun ProfileScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(Spacing.medium)
         ) {
+            FarmEasyCard {
+                Text(localized("App language"), style = MaterialTheme.typography.titleMedium)
+                LanguageChoices(uiState.preferences.selectedLanguage, nativeNames = true) {
+                    onEvent(ProfileUiEvent.AppLanguage(it))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             // Profile Header Card
             FarmEasyCard {
                 Row(
@@ -97,7 +106,7 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Preferences",
+                text = localized("Preferences"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -111,8 +120,8 @@ fun ProfileScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(text = "Dark Theme", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(text = "High-contrast nighttime view", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                        Text(text = localized("Dark Theme"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(text = localized("High-contrast nighttime view"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                     }
                     Switch(
                         checked = uiState.preferences.isDarkMode,
@@ -129,7 +138,7 @@ fun ProfileScreen(
                 OutlinedButton(onClick = {
                     onEvent(ProfileUiEvent.ResetProfileStatus)
                     editing = true
-                }) { Text("Edit profile and region") }
+                }) { Text(localized("Edit profile and region")) }
                 Spacer(modifier = Modifier.height(12.dp))
             }
             Button(
@@ -140,7 +149,7 @@ fun ProfileScreen(
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Sign Out")
+                Text(localized("Sign Out"))
             }
 
             Spacer(modifier = Modifier.height(16.dp))

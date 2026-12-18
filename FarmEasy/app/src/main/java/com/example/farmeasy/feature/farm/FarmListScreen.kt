@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.farm
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -138,7 +140,7 @@ private fun FarmParcelCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${farm.areaInAcres} Acres • ${farm.soilType}",
+                    text = "${farm.areaInAcres} ${localized("Acres")} • ${farm.soilType}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
@@ -169,7 +171,7 @@ private fun FarmParcelCard(
             ) {
                 Text(
                     modifier = Modifier.weight(1f),
-                    text = "Cultivated Crops (${crops.size}):",
+                    text = localized("Cultivated Crops") + " (${crops.size}):",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -177,7 +179,7 @@ private fun FarmParcelCard(
                 TextButton(onClick = onAddCrop) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Crop")
+                    Text(localized("Add Crop"))
                 }
             }
 
@@ -185,7 +187,7 @@ private fun FarmParcelCard(
 
             if (crops.isEmpty()) {
                 Text(
-                    text = "No active crops recorded. Tap 'Add Crop' to register a crop cycle.",
+                    text = localized("No active crops recorded. Tap 'Add Crop' to register a crop cycle."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -212,7 +214,7 @@ private fun FarmParcelCard(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Growth Stage: ${crop.growthStage}${if (crop.notes.isNotBlank()) " • ${crop.notes}" else ""}",
+                                    text = localized("Growth Stage: ${crop.growthStage}${if (crop.notes.isNotBlank()) " • ${crop.notes}" else ""}"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -252,7 +254,7 @@ private fun AddCropDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Crop to $farmName", fontWeight = FontWeight.Bold) },
+        title = { Text(localized("Add Crop to $farmName"), fontWeight = FontWeight.Bold) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 FormTextField(
@@ -294,12 +296,12 @@ private fun AddCropDialog(
         },
         confirmButton = {
             Button(onClick = onSave) {
-                Text("Add Crop")
+                Text(localized("Add Crop"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localized("Cancel"))
             }
         }
     )
