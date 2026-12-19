@@ -203,40 +203,6 @@ class SchemeRepositoryImpl : SchemeRepository {
     }
 }
 
-class DealerRepositoryImpl : DealerRepository {
-    private val dealersFlow = MutableStateFlow(SampleData.sampleDealers)
-
-    override fun getNearbyDealers(latitude: Double, longitude: Double): Flow<List<Dealer>> {
-        val updated = dealersFlow.value.map { dealer ->
-            val dist = calculateDistanceKm(latitude, longitude, dealer.latitude, dealer.longitude)
-            dealer.copy(distanceKm = (dist * 10).roundToInt() / 10.0)
-        }.sortedBy { it.distanceKm }
-        dealersFlow.value = updated
-        return dealersFlow
-    }
-
-    override suspend fun searchDealers(query: String): List<Dealer> {
-        if (query.isBlank()) return dealersFlow.value
-        val q = query.lowercase().trim()
-        return dealersFlow.value.filter {
-            it.businessName.lowercase().contains(q) ||
-                    it.dealerType.lowercase().contains(q) ||
-                    it.address.lowercase().contains(q)
-        }
-    }
-
-    private fun calculateDistanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = 6371.0 // Radius of earth in km
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLon = Math.toRadians(lon2 - lon1)
-        val a = sin(dLat / 2) * sin(dLat / 2) +
-                cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
-                sin(dLon / 2) * sin(dLon / 2)
-        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
-        return r * c
-    }
-}
-
 class WeatherRepositoryImpl(
     private val service: OpenMeteoService,
     private val finder: com.example.farmeasy.data.remote.weather.PlaceFinder,

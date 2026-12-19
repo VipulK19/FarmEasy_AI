@@ -103,7 +103,7 @@ class DefaultAppContainer(
     }
 
     override val dealerRepository: DealerRepository by lazy {
-        DealerRepositoryImpl()
+        DealerRepositoryImpl(authRepository, httpClient)
     }
 
     override val marketplaceRepository: MarketplaceRepository by lazy {

@@ -50,8 +50,8 @@ interface SchemeRepository {
 }
 
 interface DealerRepository {
-    fun getNearbyDealers(latitude: Double, longitude: Double): Flow<List<Dealer>>
-    suspend fun searchDealers(query: String): List<Dealer>
+    suspend fun nearby(place: WeatherPlace, radius: Int): List<Dealer>
+    suspend fun favourite(id: String, save: Boolean)
 }
 
 interface MarketplaceRepository {

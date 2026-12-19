@@ -192,15 +192,12 @@ data class LoanInformation(
  * Agricultural dealer / supplier locator
  */
 data class Dealer(
-    val id: String,
-    val businessName: String,
-    val dealerType: String, // Fertilizers, Seeds, Pesticides, Equipment, Multi-brand
-    val address: String,
-    val phone: String,
-    val latitude: Double,
-    val longitude: Double,
-    val distanceKm: Double = 0.0,
-    val verified: Boolean = true
+    val id: String, val name: String, val categories: List<String>,
+    val latitude: Double, val longitude: Double,
+    val address: String = "", val phone: String = "", val hours: String = "",
+    val image: String? = null, val rating: Double? = null, val reviewCount: Int? = null,
+    val reviewsUrl: String? = null, val verified: Boolean = false,
+    val favourite: Boolean = false, val distanceKm: Double = 0.0, val savedId: String? = null
 )
 
 /**
