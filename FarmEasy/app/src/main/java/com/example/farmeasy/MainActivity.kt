@@ -4,6 +4,10 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.farmeasy.feature.notifications.*
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +27,7 @@ import com.example.farmeasy.ui.theme.FarmEasyTheme
 class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataListener {
     internal var paymentResult by mutableStateOf<Triple<String,String?,String?>?>(null)
     private var pendingOrder: String? = null
+    private var inboxRequest by mutableStateOf(false)
 
     internal fun pay(id:String, key:String, gateway:String, amount:Long) {
         require(key.startsWith("rzp_test_") && gateway.startsWith("order_"))
@@ -60,6 +65,7 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == OPEN_INBOX) inboxRequest = true
         handleAuthCallback(intent)
     }
 
@@ -92,6 +98,7 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        inboxRequest = intent.action == OPEN_INBOX && savedInstanceState == null
         pendingOrder=savedInstanceState?.getString("shop_pending")
         enableEdgeToEdge()
 
@@ -108,11 +115,20 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
             }
             val signedIn = farmer
             if (signedIn == null) {
+                LaunchedEffect(restoring,restoreFailed) {
+                    if (!restoring && !restoreFailed && app.auth.signedInIdentity.value == null) {
+                        AlertSync.stop(app)
+                        app.releaseContainer()
+                    }
+                }
+                val language = getSharedPreferences("farmeasy_prefs", MODE_PRIVATE).getString("app_language", null) ?: "English"
+                androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides language) {
                 FarmEasyTheme(darkTheme = isSystemInDarkTheme()) {
                     PhoneAuthScreen(app.auth, restoring, restoreFailed, googleError, emailReturnCount, linkFailed) { uri: Uri ->
                         googleError = null
                         startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
                     }
+                }
                 }
                 return@setContent
             }
@@ -122,8 +138,23 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
                     initialValue = com.example.farmeasy.domain.model.UserPreferences()
                 )
                 val useDarkTheme = preferences.isDarkMode || isSystemInDarkTheme()
+                val requestAlerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+                LaunchedEffect(signedIn.id,preferences.selectedLanguage) {
+                    if (!signedIn.isDemoUser) {
+                        val settings = getSharedPreferences("farmeasy_prefs",MODE_PRIVATE)
+                        if (android.os.Build.VERSION.SDK_INT >= 33 && !settings.getBoolean("asked_alerts",false)) {
+                            settings.edit().putBoolean("asked_alerts",true).apply()
+                            requestAlerts.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                            AlertSync.watch(app,signedIn)
+                        }
+                    }
+                }
                 FarmEasyTheme(darkTheme = useDarkTheme) {
-                    FarmEasyNavGraph(appContainer = container)
+                    androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides preferences.selectedLanguage) {
+                        FarmEasyNavGraph(appContainer = container, openInbox = inboxRequest, consumed = { inboxRequest = false })
+                    }
                 }
             }
         }

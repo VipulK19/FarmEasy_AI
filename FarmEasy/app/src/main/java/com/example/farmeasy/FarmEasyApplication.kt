@@ -18,11 +18,14 @@ class FarmEasyApplication : Application() {
         )
     }
 
-    fun containerFor(farmer: Farmer): DefaultAppContainer {
+    private var active: Pair<String, DefaultAppContainer>? = null
+    @Synchronized fun containerFor(farmer: Farmer): DefaultAppContainer {
         val scope = "${auth.projectNamespace}/${farmer.id}"
+        active?.takeIf { it.first == scope }?.let { return it.second }
         val fingerprint = MessageDigest.getInstance("SHA-256").digest(scope.toByteArray())
             .joinToString("") { "%02x".format(it) }
         val database = if (farmer.isDemoUser) FarmEasyDatabaseHelper.DATABASE_NAME else "farmeasy_$fingerprint.db"
-        return DefaultAppContainer(this, auth, database, farmer.isDemoUser)
+        return DefaultAppContainer(this, auth, database, farmer.isDemoUser).also { active = scope to it }
     }
+    @Synchronized fun releaseContainer() { active = null }
 }

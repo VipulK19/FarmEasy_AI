@@ -103,6 +103,7 @@ data class CropDiseaseAnalysis(
 /**
  * Input parameters for soil assessment
  */
+@kotlinx.serialization.Serializable
 data class SoilParameters(
     val ph: Double, // typical 4.5 to 9.0
     val nitrogen: Double, // kg/ha (e.g. 50 - 300)
@@ -124,6 +125,7 @@ data class SoilParameters(
 /**
  * Soil fertility assessment result
  */
+@kotlinx.serialization.Serializable
 data class SoilAssessment(
     val id: String = UUID.randomUUID().toString(),
     val parameters: SoilParameters,
@@ -192,15 +194,14 @@ data class LoanInformation(
  * Agricultural dealer / supplier locator
  */
 data class Dealer(
-    val id: String,
-    val businessName: String,
-    val dealerType: String, // Fertilizers, Seeds, Pesticides, Equipment, Multi-brand
-    val address: String,
-    val phone: String,
-    val latitude: Double,
-    val longitude: Double,
-    val distanceKm: Double = 0.0,
-    val verified: Boolean = true
+    val id: String, val name: String, val categories: List<String>,
+    val latitude: Double, val longitude: Double,
+    val address: String = "", val phone: String = "", val hours: String = "",
+    val image: String? = null, val rating: Double? = null, val reviewCount: Int? = null,
+    val reviewsUrl: String? = null, val verified: Boolean = false,
+    val favourite: Boolean = false, val distanceKm: Double = 0.0, val savedId: String? = null,
+    val businessPage: String? = null, val communityRating: Double? = null,
+    val votes: Int = 0, val myStars: Int? = null
 )
 
 /**
@@ -233,6 +234,7 @@ data class WeatherReport(
 /**
  * Chat message for AI Assistant
  */
+@kotlinx.serialization.Serializable
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val sender: MessageSender,
@@ -265,6 +267,8 @@ data class AppNotification(
 data class UserPreferences(
     val isDarkMode: Boolean = false,
     val selectedLanguage: String = "English",
+    val chatLanguage: String = "English",
+    val voiceLanguage: String = "English",
     val isVoiceEnabled: Boolean = true,
     val isDemoModeActive: Boolean = true,
     val supabaseUrl: String = "",

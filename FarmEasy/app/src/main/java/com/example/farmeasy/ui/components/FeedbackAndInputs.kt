@@ -1,5 +1,7 @@
 package com.example.farmeasy.ui.components
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -39,7 +41,7 @@ fun LoadingIndicator(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = message,
+                text = localized(message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -106,7 +108,7 @@ fun EmptyStateView(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = title,
+                text = localized(title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
@@ -115,7 +117,7 @@ fun EmptyStateView(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = description,
+                text = localized(description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -127,7 +129,7 @@ fun EmptyStateView(
                     onClick = onAction,
                     shape = RoundedCornerShape(Spacing.cornerRadiusMedium)
                 ) {
-                    Text(text = actionText)
+                    Text(text = localized(actionText))
                 }
             }
         }
@@ -157,7 +159,7 @@ fun ErrorStateView(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Something went wrong",
+                text = localized("Something went wrong"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -165,7 +167,7 @@ fun ErrorStateView(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = message,
+                text = localized(message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -189,16 +191,16 @@ fun ConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = title, fontWeight = FontWeight.Bold) },
-        text = { Text(text = message) },
+        title = { Text(text = localized(title), fontWeight = FontWeight.Bold) },
+        text = { Text(text = localized(message)) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(text = confirmText, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                Text(text = localized(confirmText), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = dismissText)
+                Text(text = localized(dismissText))
             }
         }
     )
@@ -215,7 +217,7 @@ fun FarmSearchBar(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(text = placeholder) },
+        placeholder = { Text(text = localized(placeholder)) },
         leadingIcon = {
             Icon(imageVector = Icons.Default.Search, contentDescription = "Search Icon")
         },
@@ -254,8 +256,8 @@ fun FormTextField(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { Text(text = label) },
-            placeholder = { if (placeholder.isNotBlank()) Text(text = placeholder) },
+            label = { Text(text = localized(label)) },
+            placeholder = { if (placeholder.isNotBlank()) Text(text = localized(placeholder)) },
             isError = errorText != null,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
@@ -273,7 +275,7 @@ fun FormTextField(
         )
         if (errorText != null) {
             Text(
-                text = errorText,
+                text = localized(errorText),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 8.dp, top = 4.dp)

@@ -203,45 +203,13 @@ class SchemeRepositoryImpl : SchemeRepository {
     }
 }
 
-class DealerRepositoryImpl : DealerRepository {
-    private val dealersFlow = MutableStateFlow(SampleData.sampleDealers)
-
-    override fun getNearbyDealers(latitude: Double, longitude: Double): Flow<List<Dealer>> {
-        val updated = dealersFlow.value.map { dealer ->
-            val dist = calculateDistanceKm(latitude, longitude, dealer.latitude, dealer.longitude)
-            dealer.copy(distanceKm = (dist * 10).roundToInt() / 10.0)
-        }.sortedBy { it.distanceKm }
-        dealersFlow.value = updated
-        return dealersFlow
-    }
-
-    override suspend fun searchDealers(query: String): List<Dealer> {
-        if (query.isBlank()) return dealersFlow.value
-        val q = query.lowercase().trim()
-        return dealersFlow.value.filter {
-            it.businessName.lowercase().contains(q) ||
-                    it.dealerType.lowercase().contains(q) ||
-                    it.address.lowercase().contains(q)
-        }
-    }
-
-    private fun calculateDistanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = 6371.0 // Radius of earth in km
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLon = Math.toRadians(lon2 - lon1)
-        val a = sin(dLat / 2) * sin(dLat / 2) +
-                cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
-                sin(dLon / 2) * sin(dLon / 2)
-        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
-        return r * c
-    }
-}
-
 class WeatherRepositoryImpl(
     private val service: OpenMeteoService,
     private val finder: com.example.farmeasy.data.remote.weather.PlaceFinder,
-    private val preferences: android.content.SharedPreferences
+    private val preferences: android.content.SharedPreferences,
+    databaseName: String
 ) : WeatherRepository {
+    private val vault = com.example.farmeasy.data.local.PrivateRecords(databaseName)
     private val empty = WeatherReport(locationName = "", lastUpdated = 0)
     private val weatherFlow = MutableStateFlow(empty)
     private val weatherLock = kotlinx.coroutines.sync.Mutex()
@@ -261,16 +229,22 @@ class WeatherRepositoryImpl(
                     weatherFlow.value = empty
                 }
                 val key = listOf(region?.locality, region?.district, region?.state, region?.pinCode).joinToString("|")
-                if (reset) preferences.edit().remove("place").apply()
+                if (reset || preferences.contains("place") || preferences.contains("region")) {
+                    val old = if(reset) null else preferences.getString("place",null)
+                    val regionKey = preferences.getString("region",null)
+                    val editor = preferences.edit().clear()
+                    if(old!=null && regionKey!=null) editor.putString("selected",vault.seal("weather/"+regionKey,old))
+                    check(editor.commit())
+                }
                 if (selected != null) {
                     require(selected.valid)
-                    preferences.edit().putString("region", key)
-                        .putString("place", json.encodeToString(WeatherPlace.serializer(), selected)).apply()
+                    preferences.edit().putString("selected",vault.seal("weather/"+key,
+                        json.encodeToString(WeatherPlace.serializer(),selected))).apply()
                     resolved = selected
                 }
-                if (resolved == null && preferences.getString("region", null) == key) {
-                    resolved = preferences.getString("place", null)?.let {
-                        runCatching { json.decodeFromString(WeatherPlace.serializer(), it) }.getOrNull()?.takeIf { p -> p.valid }
+                if (resolved == null) {
+                    resolved = preferences.getString("selected", null)?.let {
+                        runCatching { json.decodeFromString(WeatherPlace.serializer(), vault.open("weather/"+key,it)) }.getOrNull()?.takeIf { p -> p.valid }
                     }
                 }
                 val location = resolved ?: region?.let { finder.home(it) } ?: error("choose")
@@ -337,15 +311,6 @@ class NotificationRepositoryImpl(
     private val notificationDao: NotificationDao
 ) : NotificationRepository {
 
-    suspend fun seedSampleIfEmpty() {
-        val current = notificationDao.notificationsFlow.first()
-        if (current.isEmpty()) {
-            for (notif in SampleData.sampleNotifications) {
-                notificationDao.insert(notif)
-            }
-        }
-    }
-
     override fun getNotifications(): Flow<List<AppNotification>> = notificationDao.notificationsFlow
 
     override suspend fun markAsRead(id: String) {
@@ -361,6 +326,8 @@ class PreferencesRepositoryImpl(
     private val preferencesDataStore: PreferencesDataStore
 ) : PreferencesRepository {
     override fun getPreferences(): Flow<UserPreferences> = preferencesDataStore.preferencesFlow
+    override suspend fun updateChatLanguage(language: String) = preferencesDataStore.setChatLanguage(language)
+    override suspend fun updateVoiceLanguage(language: String) = preferencesDataStore.setVoiceLanguage(language)
     override suspend fun updateLanguage(language: String) = preferencesDataStore.setLanguage(language)
     override suspend fun updateDarkMode(isDark: Boolean) = preferencesDataStore.setDarkMode(isDark)
     override suspend fun updateVoiceEnabled(enabled: Boolean) = preferencesDataStore.setVoiceEnabled(enabled)

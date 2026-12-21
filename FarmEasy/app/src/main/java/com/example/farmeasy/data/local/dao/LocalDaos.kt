@@ -1,6 +1,8 @@
 package com.example.farmeasy.data.local.dao
 
 import android.content.ContentValues
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import android.database.Cursor
 import com.example.farmeasy.data.local.FarmEasyDatabaseHelper
 import com.example.farmeasy.domain.model.*
@@ -219,80 +221,17 @@ class SoilDao(private val dbHelper: FarmEasyDatabaseHelper) {
     val historyFlow: Flow<List<SoilAssessment>> = _historyFlow.onStart { refresh() }
 
     suspend fun refresh() = withContext(Dispatchers.IO) {
-        val list = mutableListOf<SoilAssessment>()
-        val db = dbHelper.readableDatabase
-        val cursor = db.query(
-            FarmEasyDatabaseHelper.TABLE_SOIL_ASSESSMENT,
-            null,
-            null,
-            null,
-            null,
-            null,
-            "timestamp DESC"
-        )
-        cursor.use {
-            while (it.moveToNext()) {
-                val params = SoilParameters(
-                    ph = it.getDouble(it.getColumnIndexOrThrow("ph")),
-                    nitrogen = it.getDouble(it.getColumnIndexOrThrow("nitrogen")),
-                    phosphorus = it.getDouble(it.getColumnIndexOrThrow("phosphorus")),
-                    potassium = it.getDouble(it.getColumnIndexOrThrow("potassium")),
-                    moisturePercent = it.getDouble(it.getColumnIndexOrThrow("moisturePercent")),
-                    soilType = it.getString(it.getColumnIndexOrThrow("soilType")),
-                    intendedCrop = it.getString(it.getColumnIndexOrThrow("intendedCrop"))
-                )
-                val rawCrops = it.getString(it.getColumnIndexOrThrow("recommendedCrops")) ?: ""
-                list.add(
-                    SoilAssessment(
-                        id = it.getString(it.getColumnIndexOrThrow("id")),
-                        parameters = params,
-                        fertilityScore = it.getInt(it.getColumnIndexOrThrow("fertilityScore")),
-                        fertilityClass = it.getString(it.getColumnIndexOrThrow("fertilityClass")),
-                        organicCarbonStatus = it.getString(it.getColumnIndexOrThrow("organicCarbonStatus")),
-                        fertilizerRecommendation = it.getString(it.getColumnIndexOrThrow("fertilizerRecommendation")),
-                        recommendedCrops = rawCrops.split(",").map { c -> c.trim() }.filter { c -> c.isNotBlank() },
-                        safetyNotice = it.getString(it.getColumnIndexOrThrow("safetyNotice")),
-                        timestamp = it.getLong(it.getColumnIndexOrThrow("timestamp")),
-                        isDemoResult = it.getInt(it.getColumnIndexOrThrow("isDemoResult")) == 1
-                    )
-                )
-            }
-        }
-        _historyFlow.value = list
+        _historyFlow.value = dbHelper.vault.load(dbHelper.readableDatabase,"soil")
+            .map { Json.decodeFromString<SoilAssessment>(it) }.sortedByDescending { it.timestamp }
     }
 
-    suspend fun insert(assessment: SoilAssessment) = withContext(Dispatchers.IO) {
-        val db = dbHelper.writableDatabase
-        val values = ContentValues().apply {
-            put("id", assessment.id)
-            put("ph", assessment.parameters.ph)
-            put("nitrogen", assessment.parameters.nitrogen)
-            put("phosphorus", assessment.parameters.phosphorus)
-            put("potassium", assessment.parameters.potassium)
-            put("moisturePercent", assessment.parameters.moisturePercent)
-            put("soilType", assessment.parameters.soilType)
-            put("intendedCrop", assessment.parameters.intendedCrop)
-            put("fertilityScore", assessment.fertilityScore)
-            put("fertilityClass", assessment.fertilityClass)
-            put("organicCarbonStatus", assessment.organicCarbonStatus)
-            put("fertilizerRecommendation", assessment.fertilizerRecommendation)
-            put("recommendedCrops", assessment.recommendedCrops.joinToString(","))
-            put("safetyNotice", assessment.safetyNotice)
-            put("timestamp", assessment.timestamp)
-            put("isDemoResult", if (assessment.isDemoResult) 1 else 0)
-        }
-        db.insertWithOnConflict(
-            FarmEasyDatabaseHelper.TABLE_SOIL_ASSESSMENT,
-            null,
-            values,
-            android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
-        )
+    suspend fun insert(record: SoilAssessment) = withContext(Dispatchers.IO) {
+        dbHelper.vault.save(dbHelper.writableDatabase,"soil",record.id,Json.encodeToString(record))
         refresh()
     }
 
     suspend fun clear() = withContext(Dispatchers.IO) {
-        val db = dbHelper.writableDatabase
-        db.delete(FarmEasyDatabaseHelper.TABLE_SOIL_ASSESSMENT, null, null)
+        dbHelper.writableDatabase.delete("private_records","kind=?",arrayOf("soil"))
         refresh()
     }
 }
@@ -302,43 +241,17 @@ class ChatDao(private val dbHelper: FarmEasyDatabaseHelper) {
     val messagesFlow: Flow<List<ChatMessage>> = _messagesFlow.onStart { refresh() }
 
     suspend fun refresh() = withContext(Dispatchers.IO) {
-        val list = mutableListOf<ChatMessage>()
-        val db = dbHelper.readableDatabase
-        val cursor = db.query(FarmEasyDatabaseHelper.TABLE_CHAT, null, null, null, null, null, "timestamp ASC")
-        cursor.use {
-            while (it.moveToNext()) {
-                list.add(
-                    ChatMessage(
-                        id = it.getString(it.getColumnIndexOrThrow("id")),
-                        sender = if (it.getString(it.getColumnIndexOrThrow("sender")) == "USER") MessageSender.USER else MessageSender.ASSISTANT,
-                        text = it.getString(it.getColumnIndexOrThrow("text")),
-                        timestamp = it.getLong(it.getColumnIndexOrThrow("timestamp")),
-                        language = it.getString(it.getColumnIndexOrThrow("language")),
-                        isDemoResponse = it.getInt(it.getColumnIndexOrThrow("isDemoResponse")) == 1
-                    )
-                )
-            }
-        }
-        _messagesFlow.value = list
+        _messagesFlow.value = dbHelper.vault.load(dbHelper.readableDatabase,"chat")
+            .map { Json.decodeFromString<ChatMessage>(it) }.sortedBy { it.timestamp }
     }
 
-    suspend fun insert(message: ChatMessage) = withContext(Dispatchers.IO) {
-        val db = dbHelper.writableDatabase
-        val values = ContentValues().apply {
-            put("id", message.id)
-            put("sender", message.sender.name)
-            put("text", message.text)
-            put("timestamp", message.timestamp)
-            put("language", message.language)
-            put("isDemoResponse", if (message.isDemoResponse) 1 else 0)
-        }
-        db.insertWithOnConflict(FarmEasyDatabaseHelper.TABLE_CHAT, null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+    suspend fun insert(record: ChatMessage) = withContext(Dispatchers.IO) {
+        dbHelper.vault.save(dbHelper.writableDatabase,"chat",record.id,Json.encodeToString(record))
         refresh()
     }
 
     suspend fun clear() = withContext(Dispatchers.IO) {
-        val db = dbHelper.writableDatabase
-        db.delete(FarmEasyDatabaseHelper.TABLE_CHAT, null, null)
+        dbHelper.writableDatabase.delete("private_records","kind=?",arrayOf("chat"))
         refresh()
     }
 }
@@ -368,7 +281,7 @@ class NotificationDao(private val dbHelper: FarmEasyDatabaseHelper) {
         _notificationsFlow.value = list
     }
 
-    suspend fun insert(item: AppNotification) = withContext(Dispatchers.IO) {
+    suspend fun addNew(item: AppNotification) = withContext(Dispatchers.IO) {
         val db = dbHelper.writableDatabase
         val values = ContentValues().apply {
             put("id", item.id)
@@ -378,8 +291,13 @@ class NotificationDao(private val dbHelper: FarmEasyDatabaseHelper) {
             put("timestamp", item.timestamp)
             put("isRead", if (item.isRead) 1 else 0)
         }
-        db.insertWithOnConflict(FarmEasyDatabaseHelper.TABLE_NOTIFICATIONS, null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
-        refresh()
+        val table = FarmEasyDatabaseHelper.TABLE_NOTIFICATIONS
+        val added = db.insertWithOnConflict(table, null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE) != -1L
+        if (added) {
+            db.execSQL("DELETE FROM $table WHERE id NOT IN (SELECT id FROM $table ORDER BY timestamp DESC LIMIT 250)")
+            refresh()
+        }
+        added
     }
 
     suspend fun markAsRead(id: String) = withContext(Dispatchers.IO) {
@@ -394,4 +312,53 @@ class NotificationDao(private val dbHelper: FarmEasyDatabaseHelper) {
         db.delete(FarmEasyDatabaseHelper.TABLE_NOTIFICATIONS, null, null)
         refresh()
     }
+}
+
+internal fun migrateRecords(db: android.database.sqlite.SQLiteDatabase, vault: com.example.farmeasy.data.local.PrivateRecords) {
+    db.query(FarmEasyDatabaseHelper.TABLE_SOIL_ASSESSMENT,null,null,null,null,null,null).use {
+        while (it.moveToNext()) {
+                val params = SoilParameters(
+                    ph = it.getDouble(it.getColumnIndexOrThrow("ph")),
+                    nitrogen = it.getDouble(it.getColumnIndexOrThrow("nitrogen")),
+                    phosphorus = it.getDouble(it.getColumnIndexOrThrow("phosphorus")),
+                    potassium = it.getDouble(it.getColumnIndexOrThrow("potassium")),
+                    moisturePercent = it.getDouble(it.getColumnIndexOrThrow("moisturePercent")),
+                    soilType = it.getString(it.getColumnIndexOrThrow("soilType")),
+                    intendedCrop = it.getString(it.getColumnIndexOrThrow("intendedCrop"))
+                )
+                val rawCrops = it.getString(it.getColumnIndexOrThrow("recommendedCrops")) ?: ""
+                val record = (
+                    SoilAssessment(
+                        id = it.getString(it.getColumnIndexOrThrow("id")),
+                        parameters = params,
+                        fertilityScore = it.getInt(it.getColumnIndexOrThrow("fertilityScore")),
+                        fertilityClass = it.getString(it.getColumnIndexOrThrow("fertilityClass")),
+                        organicCarbonStatus = it.getString(it.getColumnIndexOrThrow("organicCarbonStatus")),
+                        fertilizerRecommendation = it.getString(it.getColumnIndexOrThrow("fertilizerRecommendation")),
+                        recommendedCrops = rawCrops.split(",").map { c -> c.trim() }.filter { c -> c.isNotBlank() },
+                        safetyNotice = it.getString(it.getColumnIndexOrThrow("safetyNotice")),
+                        timestamp = it.getLong(it.getColumnIndexOrThrow("timestamp")),
+                        isDemoResult = it.getInt(it.getColumnIndexOrThrow("isDemoResult")) == 1
+                    )
+                )
+            vault.save(db,"soil",record.id,Json.encodeToString(record))
+        }
+    }
+    db.execSQL("DROP TABLE "+FarmEasyDatabaseHelper.TABLE_SOIL_ASSESSMENT)
+    db.query(FarmEasyDatabaseHelper.TABLE_CHAT,null,null,null,null,null,null).use {
+        while (it.moveToNext()) {
+                val record = (
+                    ChatMessage(
+                        id = it.getString(it.getColumnIndexOrThrow("id")),
+                        sender = if (it.getString(it.getColumnIndexOrThrow("sender")) == "USER") MessageSender.USER else MessageSender.ASSISTANT,
+                        text = it.getString(it.getColumnIndexOrThrow("text")),
+                        timestamp = it.getLong(it.getColumnIndexOrThrow("timestamp")),
+                        language = it.getString(it.getColumnIndexOrThrow("language")),
+                        isDemoResponse = it.getInt(it.getColumnIndexOrThrow("isDemoResponse")) == 1
+                    )
+                )
+            vault.save(db,"chat",record.id,Json.encodeToString(record))
+        }
+    }
+    db.execSQL("DROP TABLE "+FarmEasyDatabaseHelper.TABLE_CHAT)
 }

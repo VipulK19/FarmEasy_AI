@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.auth
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -67,14 +69,14 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "FarmEasy",
+                text = localized("FarmEasy"),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
 
             Text(
-                text = "AI-Based Smart Farmer Advisory Platform",
+                text = localized("AI-Based Smart Farmer Advisory Platform"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -131,7 +133,7 @@ fun LoginScreen(
 
             TextButton(onClick = onNavigateToRegister) {
                 Text(
-                    text = "New farmer? Create an account",
+                    text = localized("New farmer? Create an account"),
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )

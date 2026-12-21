@@ -1,6 +1,7 @@
 package com.example.farmeasy.feature.dashboard
 
-import com.example.farmeasy.ui.components.WrappingCardRow
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,7 @@ import com.example.farmeasy.ui.theme.Spacing
 
 @Composable
 fun DashboardScreen(
+    unread: Int = 0,
     uiState: DashboardUiState,
     onEvent: (DashboardUiEvent) -> Unit,
     onNavigate: (String) -> Unit
@@ -32,7 +34,9 @@ fun DashboardScreen(
                 title = "FarmEasy",
                 actions = {
                     IconButton(onClick = { onNavigate(Screen.Notifications.route) }) {
-                        Icon(imageVector = Icons.Default.Notifications, contentDescription = "Alerts")
+                        BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
+                            Icon(imageVector = Icons.Default.Notifications, contentDescription = localized("Alerts"))
+                        }
                     }
                     IconButton(onClick = { onNavigate(Screen.VoiceAssistant.route) }) {
                         Icon(imageVector = Icons.Default.Mic, contentDescription = "Voice Assistant")
@@ -56,7 +60,7 @@ fun DashboardScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Namaste, ${uiState.farmer?.name?.split(" ")?.firstOrNull() ?: "Kisan"}!",
+                        text = localized("Namaste, ${uiState.farmer?.name?.split(" ")?.firstOrNull() ?: "Kisan"}!"),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -85,14 +89,14 @@ fun DashboardScreen(
             ) {
                 Icon(Icons.Default.WbSunny, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Check my village weather")
+                Text(localized("Check my village weather"))
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             // Quick Actions Section
             Text(
-                text = "Smart Advisory Actions",
+                text = localized("Smart Advisory Actions"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -169,7 +173,7 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "My Farm Parcels (${uiState.farms.size})",
+                            text = localized("My Farm Parcels (${uiState.farms.size})"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -185,7 +189,7 @@ fun DashboardScreen(
 
                 val totalArea = uiState.farms.sumOf { it.areaInAcres }
                 Text(
-                    text = "Total cultivated acreage: ${"%.1f".format(totalArea)} Acres across ${uiState.farms.size} registered plots.",
+                    text = localized("Total cultivated area") + " · " + "%.1f".format(totalArea) + " " + localized("Acres"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -193,26 +197,14 @@ fun DashboardScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Recommended Agri-Actions
+            FarmNewsSection()
             if (uiState.recommendations.isNotEmpty()) {
-                WrappingCardRow {
-                    Text(
-                        text = "Prioritized Field Advisory",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(onClick = { onNavigate(Screen.Recommendations.route) }) {
-                        Text("View All")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                uiState.recommendations.take(2).forEach { rec ->
-                    RecommendationCard(recommendation = rec)
-                    Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(onClick = { onNavigate(Screen.Recommendations.route) },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(localized("Prioritized Field Advisory"))
                 }
             }
+            Spacer(Modifier.height(12.dp))
 
             // Legal & Agronomic disclaimer
             Surface(
@@ -221,7 +213,7 @@ fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Decision-Support Notice: Predictions and advisory are generated via AI and agronomic models. Always observe certified pesticide label safety guidelines.",
+                    text = localized("Decision-Support Notice: Predictions and advisory are generated via AI and agronomic models. Always observe certified pesticide label safety guidelines."),
                     modifier = Modifier.padding(12.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -264,13 +256,13 @@ private fun QuickActionCard(
             )
             Column {
                 Text(
-                    text = title,
+                    text = localized(title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = iconTint
                 )
                 Text(
-                    text = subtitle,
+                    text = localized(subtitle),
                     style = MaterialTheme.typography.labelSmall,
                     color = iconTint.copy(alpha = 0.8f)
                 )

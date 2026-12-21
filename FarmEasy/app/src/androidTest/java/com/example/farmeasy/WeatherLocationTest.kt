@@ -17,7 +17,7 @@ class WeatherLocationTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val finder = PlaceFinder(context)
         val prefs = context.getSharedPreferences("weather_test_only", Context.MODE_PRIVATE)
-        fun repository() = WeatherRepositoryImpl(OpenMeteoService(KtorClientProvider.client), finder, prefs)
+        fun repository() = WeatherRepositoryImpl(OpenMeteoService(KtorClientProvider.client), finder, prefs, "weather_test_only")
         val home = RegionContext("India", "Maharashtra", "Pune", "Baramati", "Baramati",
             "413102", null, null, "Asia/Kolkata")
         prefs.edit().clear().apply()

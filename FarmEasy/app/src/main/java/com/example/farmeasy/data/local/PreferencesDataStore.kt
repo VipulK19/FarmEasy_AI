@@ -10,13 +10,17 @@ class PreferencesDataStore(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("farmeasy_prefs", Context.MODE_PRIVATE)
 
+    init { prefs.edit().remove("groq_api_key").apply() }
+
     private val _prefsFlow = MutableStateFlow(readPreferences())
     val preferencesFlow: Flow<UserPreferences> = _prefsFlow
 
     private fun readPreferences(): UserPreferences {
         return UserPreferences(
             isDarkMode = prefs.getBoolean("dark_mode", false),
-            selectedLanguage = prefs.getString("language", "English") ?: "English",
+            selectedLanguage = prefs.getString("app_language", "English") ?: "English",
+            chatLanguage = prefs.getString("chat_language", null) ?: prefs.getString("language", null) ?: "English",
+            voiceLanguage = prefs.getString("voice_language", null) ?: prefs.getString("language", null) ?: "English",
             isVoiceEnabled = prefs.getBoolean("voice_enabled", true),
             isDemoModeActive = prefs.getBoolean("demo_mode", true),
             supabaseUrl = prefs.getString("supabase_url", "") ?: "",
@@ -30,7 +34,10 @@ class PreferencesDataStore(context: Context) {
         val updated = updater(current)
         prefs.edit().apply {
             putBoolean("dark_mode", updated.isDarkMode)
-            putString("language", updated.selectedLanguage)
+            putString("app_language", updated.selectedLanguage)
+            putString("chat_language", updated.chatLanguage)
+            putString("voice_language", updated.voiceLanguage)
+            remove("language")
             putBoolean("voice_enabled", updated.isVoiceEnabled)
             putBoolean("demo_mode", updated.isDemoModeActive)
             putString("supabase_url", updated.supabaseUrl)
@@ -43,6 +50,8 @@ class PreferencesDataStore(context: Context) {
 
     fun setDarkMode(isDark: Boolean) = updateAndEmit { it.copy(isDarkMode = isDark) }
     fun setLanguage(language: String) = updateAndEmit { it.copy(selectedLanguage = language) }
+    fun setChatLanguage(language: String) = updateAndEmit { it.copy(chatLanguage = language) }
+    fun setVoiceLanguage(language: String) = updateAndEmit { it.copy(voiceLanguage = language) }
     fun setVoiceEnabled(enabled: Boolean) = updateAndEmit { it.copy(isVoiceEnabled = enabled) }
     fun setDemoMode(isDemo: Boolean) = updateAndEmit { it.copy(isDemoModeActive = isDemo) }
     fun setSupabaseConfig(url: String, anonKey: String) = updateAndEmit {

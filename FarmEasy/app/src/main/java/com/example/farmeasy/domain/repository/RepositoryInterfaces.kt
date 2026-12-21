@@ -50,8 +50,9 @@ interface SchemeRepository {
 }
 
 interface DealerRepository {
-    fun getNearbyDealers(latitude: Double, longitude: Double): Flow<List<Dealer>>
-    suspend fun searchDealers(query: String): List<Dealer>
+    suspend fun rate(id: String, stars: Int)
+    suspend fun nearby(place: WeatherPlace, radius: Int): List<Dealer>
+    suspend fun favourite(id: String, save: Boolean)
 }
 
 interface MarketplaceRepository {
@@ -79,6 +80,8 @@ interface NotificationRepository {
 
 interface PreferencesRepository {
     fun getPreferences(): Flow<UserPreferences>
+    suspend fun updateChatLanguage(language: String)
+    suspend fun updateVoiceLanguage(language: String)
     suspend fun updateLanguage(language: String)
     suspend fun updateDarkMode(isDark: Boolean)
     suspend fun updateVoiceEnabled(enabled: Boolean)

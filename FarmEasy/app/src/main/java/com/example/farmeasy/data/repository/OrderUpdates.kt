@@ -10,7 +10,7 @@ import okhttp3.*
 /** PostgreSQL INSERT notifications are hints. Reread the authenticated order snapshot. */
 internal object OrderUpdates {
     private val client by lazy { OkHttpClient() }
-    fun watch(auth:AuthRepositoryImpl) = callbackFlow {
+    fun watch(auth:AuthRepositoryImpl, noticesOnly:Boolean = false) = callbackFlow {
         val (token,uid)=auth.authenticated { t,u -> t to u }.getOrThrow()
         val url=auth.projectNamespace.replaceFirst("https://","wss://")+
             "/realtime/v1/websocket?apikey="+BuildConfig.SUPABASE_PUBLISHABLE_KEY+"&vsn=1.0.0"
@@ -22,12 +22,12 @@ internal object OrderUpdates {
             put("filter","recipient=eq.$uid")
         }
         val join=buildJsonObject {
-            put("topic","realtime:order-alerts")
+            put("topic",if (noticesOnly) "realtime:inbox" else "realtime:order-alerts")
             put("event","phx_join")
             put("ref","1")
             putJsonObject("payload"){
                 put("access_token",token)
-                putJsonObject("config"){ putJsonArray("postgres_changes"){add(change)} }
+                putJsonObject("config"){ putJsonArray("postgres_changes"){add(change);if (!noticesOnly) add(buildJsonObject { put("event","*");put("schema","public");put("table","shop_availability") })} }
             }
         }
         val listener=object:WebSocketListener(){

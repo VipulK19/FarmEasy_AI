@@ -1,3 +1,4 @@
+import { testImage } from "./jpeg_fixture.mjs"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
@@ -129,4 +130,37 @@ test("Route dispatch is gated and a retry only reconciles the same transfer",asy
  for(let i=0;i<2;i++)assert.equal((await (await run(payload)).json()).state,'settled')
  assert.equal(posts,1)
  delete config.RAZORPAY_ROUTE_TEST
+})
+test('proof uploads use private storage and ignore supplied file names',async()=>{
+ const base=globalThis.fetch
+ let uploaded=false
+ globalThis.fetch=async(url,init)=>{
+   if(url.includes('/storage/v1/object/')){
+     assert.match(url,/\/supplier-proof\/customer\/[a-f0-9-]+\.jpg$/)
+     uploaded=true
+     return Response.json({})
+   }
+   return base(url,init)
+ }
+ const res=await handle(new Request('https://example.org',{method:'POST',headers:{
+   authorization:'Bearer buyer','Content-Type':'image/jpeg','X-Product':'supplier-proof'
+ },body:testImage}))
+ assert.equal(res.status,200)
+ assert.ok(uploaded)
+ assert.deepEqual(ops.map(x=>x.op),['proof_check','proof'])
+ assert.equal(ops[1].u,'customer')
+})
+test('review only signs the path returned by authorized database lookup',async()=>{
+ const base=globalThis.fetch
+ globalThis.fetch=async(url,init)=>{
+   if(url.endsWith('shop_command'))return Response.json({path:'owner/proof.jpg'})
+   if(url.includes('/storage/v1/object/sign/')){
+     assert.ok(url.endsWith('supplier-proof/owner/proof.jpg'))
+     assert.equal(JSON.parse(init.body).expiresIn,120)
+     return Response.json({signedURL:'/object/sign/supplier-proof/owner/proof.jpg?token=fake'})
+   }
+   return base(url,init)
+ }
+ const res=await run({op:'document',id:'seller',path:'another/proof.jpg'})
+ assert.match((await res.json()).url,/supplier-proof\/owner\/proof.jpg/)
 })

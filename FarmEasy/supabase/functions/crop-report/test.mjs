@@ -1,3 +1,4 @@
+import { testImage } from "../../tests/jpeg_fixture.mjs";
 // Run with Node 24. All provider and Supabase calls are simulated.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -14,7 +15,7 @@ const advice = {
   organic:"Keep debris off leaves", action:"Inspect nearby leaves", prevention:"Clean tools",
   regional:"Check leaf wetness"
 };
-const body = {image:"/9j/" + "A".repeat(128), language:"English"};
+const body = {image:testImage.toString("base64"), language:"English"};
 async function run(candidate, extra = {}, response = advice, mode = "groq") {
   let calls = 0;
   globalThis.fetch = async () => {

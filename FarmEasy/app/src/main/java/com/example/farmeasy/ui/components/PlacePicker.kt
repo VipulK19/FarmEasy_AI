@@ -1,5 +1,7 @@
 package com.example.farmeasy.ui.components
 
+import com.example.farmeasy.ui.localized
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -115,7 +117,7 @@ fun PlacePicker(
             Text(t("Find my village or city", "गाँव या शहर खोजें", "गाव किंवा शहर शोधा"))
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (message.isNotEmpty()) Text(message)
+        if (message.isNotEmpty()) Text(localized(message))
         choices.forEach { place ->
             OutlinedButton(onClick = {
                 query = place.name

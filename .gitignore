@@ -1,0 +1,25 @@
+# Local credentials, Android signing material and generated IDE state
+.env
+.env.*
+!.env.example
+!.env.sample
+local.properties
+keystore.properties
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.hprof
+*.log
+*.apk
+*.aab
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+google-services.json
+.idea/caches/
+.idea/deploymentTargetSelector.xml
+.idea/deviceManager.xml

@@ -1,5 +1,7 @@
 package com.example.farmeasy.ui.components
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -30,10 +32,11 @@ fun WeatherTrendChart(
     modifier: Modifier = Modifier
 ) {
     if (forecast.isEmpty()) return
+    val language = com.example.farmeasy.ui.LocalAppLanguage.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = "7-Day Temperature Trend (°C)",
+            text = localized("7-Day Temperature Trend (°C)"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -89,7 +92,7 @@ fun WeatherTrendChart(
                         textSize = 28f
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
-                    drawText(item.dayOfWeek, x, height - 10f, paint)
+                    drawText(com.example.farmeasy.ui.translateLabel(item.dayOfWeek, language), x, height - 10f, paint)
                     drawText("${item.maxTemp.toInt()}°", x, yMax - 14f, paint)
                 }
             }
@@ -161,7 +164,7 @@ fun SoilNpkGauge(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Fertility Index",
+                    text = localized("Fertility Index"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -190,8 +193,8 @@ private fun NpkBarItem(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         WrappingCardRow {
-            Text(text = label, style = MaterialTheme.typography.labelMedium)
-            Text(text = value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(text = localized(label), style = MaterialTheme.typography.labelMedium)
+            Text(text = localized(value), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(4.dp))
         Canvas(

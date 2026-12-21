@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.dashboard
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,11 +40,12 @@ fun ServicesScreen(
     val marketServices = listOf(
         ServiceItem("Govt Schemes & Subsidies", "Loan relief, crop support, insurance and solar pumps", Icons.Default.AccountBalance, Screen.Schemes.route),
         ServiceItem("Agricultural Loans & Credit", "Cash credit, dairy, fisheries and tractor loans", Icons.Default.Payment, Screen.Loans.route),
-        ServiceItem("Kisan Marketplace", "Browse farm supplies and check delivery", Icons.Default.ShoppingBag, Screen.Marketplace.route),
+        ServiceItem("Kisan Marketplace", "Shop for fresh produce directly from farmers", Icons.Default.ShoppingBag, Screen.Marketplace.route),
         ServiceItem("Agri Dealer Locator", "Find nearby certified fertilizer, seed, and tool stores", Icons.Default.Store, Screen.Dealers.route)
     )
 
     val assistantServices = listOf(
+        ServiceItem("AI Kisan Advisor", "Ask farming questions in your language", Icons.Default.Psychology, Screen.Chatbot.route),
         ServiceItem("Voice Assistant", "Hands-free speech-to-text agricultural inquiries", Icons.Default.Mic, Screen.VoiceAssistant.route),
         ServiceItem("Advisory Notifications", "Real-time alerts, seasonal reminders, and weather notices", Icons.Default.Notifications, Screen.Notifications.route)
     )
@@ -60,7 +63,7 @@ fun ServicesScreen(
                 .padding(Spacing.medium)
         ) {
             Text(
-                text = "Farming & Crop Care",
+                text = localized("Farming & Crop Care"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -74,7 +77,7 @@ fun ServicesScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Marketplace & Schemes",
+                text = localized("Marketplace & Schemes"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -88,7 +91,7 @@ fun ServicesScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Assistant & Alerts",
+                text = localized("Assistant & Alerts"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -131,13 +134,13 @@ private fun ServiceCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.title,
+                    text = localized(item.title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = item.description,
+                    text = localized(item.description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

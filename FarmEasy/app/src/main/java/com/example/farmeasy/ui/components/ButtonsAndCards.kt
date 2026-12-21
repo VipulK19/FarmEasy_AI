@@ -1,5 +1,7 @@
 package com.example.farmeasy.ui.components
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -60,7 +62,7 @@ fun PrimaryButton(
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = text,
+                    text = localized(text),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -98,7 +100,7 @@ fun SecondaryButton(
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
-                text = text,
+                text = localized(text),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -119,7 +121,7 @@ fun RetryButton(
     ) {
         Icon(imageVector = Icons.Default.Refresh, contentDescription = "Retry", modifier = Modifier.size(18.dp))
         Spacer(modifier = Modifier.width(8.dp))
-        Text(text = "Try Again")
+        Text(text = localized("Try Again"))
     }
 }
 
@@ -205,7 +207,7 @@ fun WeatherCard(
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = weather.conditionDescription,
+                        text = localized(weather.conditionDescription),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -214,7 +216,7 @@ fun WeatherCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Humidity",
+                            text = localized("Humidity"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
@@ -227,7 +229,7 @@ fun WeatherCard(
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Wind",
+                            text = localized("Wind"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
@@ -246,7 +248,7 @@ fun WeatherCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Agri-Advisory: ${weather.advisoryNotice}",
+                text = localized("Agri-Advisory: ${weather.advisoryNotice}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 maxLines = 2,
@@ -276,7 +278,7 @@ fun RecommendationCard(
                 )
             }
             Text(
-                text = recommendation.confidenceScore?.let { "Confidence: ${(it * 100).toInt()}%" } ?: "AI guidance",
+                text = localized(recommendation.confidenceScore?.let { "Confidence: ${(it * 100).toInt()}%" } ?: "AI guidance"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -301,7 +303,7 @@ fun RecommendationCard(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Why: ${recommendation.rationale}",
+            text = localized("Why: ${recommendation.rationale}"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -353,7 +355,7 @@ fun DiseaseResultCard(
 
         if (analysis.topPrediction.scientificName.isNotBlank()) {
             Text(
-                text = "Causal Organism: ${analysis.topPrediction.scientificName}",
+                text = localized("Causal Organism: ${analysis.topPrediction.scientificName}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -382,7 +384,7 @@ fun SchemeCard(
                 color = MaterialTheme.colorScheme.secondaryContainer
             ) {
                 Text(
-                    text = scheme.category,
+                    text = localized(scheme.category),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -390,7 +392,7 @@ fun SchemeCard(
                 )
             }
             Text(
-                text = "Reviewed ${scheme.lastVerifiedDate}",
+                text = localized("Reviewed ${scheme.lastVerifiedDate}"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -399,7 +401,7 @@ fun SchemeCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = scheme.title,
+            text = localized(scheme.title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -407,7 +409,7 @@ fun SchemeCard(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = scheme.ministry,
+            text = localized(scheme.ministry),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary
         )
@@ -415,13 +417,13 @@ fun SchemeCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = scheme.access,
+            text = localized(scheme.access),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = scheme.benefitSummary,
+            text = localized(scheme.benefitSummary),
             style = MaterialTheme.typography.bodyMedium
         )
     }

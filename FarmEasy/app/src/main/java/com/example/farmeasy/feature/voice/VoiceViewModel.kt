@@ -77,7 +77,7 @@ class VoiceViewModel(
     init {
         viewModelScope.launch {
             preferencesRepository.getPreferences().collect { prefs ->
-                _uiState.update { it.copy(selectedLanguage = prefs.selectedLanguage, autoSpeak = prefs.isVoiceEnabled) }
+                _uiState.update { it.copy(selectedLanguage = prefs.voiceLanguage, autoSpeak = prefs.isVoiceEnabled) }
             }
         }
     }
@@ -88,7 +88,7 @@ class VoiceViewModel(
                 val state = _uiState.value
                 if (state.isListening || state.isProcessing || state.selectedLanguage == event.language) return
                 if (state.isSpeaking) onEvent(VoiceUiEvent.StopTts)
-                viewModelScope.launch { preferencesRepository.updateLanguage(event.language) }
+                viewModelScope.launch { preferencesRepository.updateVoiceLanguage(event.language) }
             }
             is VoiceUiEvent.ReadoutChanged -> {
                 if (!event.enabled && _uiState.value.isSpeaking) onEvent(VoiceUiEvent.StopTts)
@@ -107,7 +107,7 @@ class VoiceViewModel(
                 val sent = audioSpeechManager.requestOfflinePack(code)
                 _uiState.update { it.copy(offerWhisper = false, downloadCode = null, errorMessage =
                     if (sent) "Download requested. Check phone notifications, then try the mic again."
-                    else "Download unavailable. Choose Whisper in Voice options.") }
+                    else "Download unavailable. Choose online input in Voice options.") }
             }
             VoiceUiEvent.OptionsOpened -> nextTurn?.cancel()
             VoiceUiEvent.Navigated -> _uiState.update { it.copy(destination = null) }

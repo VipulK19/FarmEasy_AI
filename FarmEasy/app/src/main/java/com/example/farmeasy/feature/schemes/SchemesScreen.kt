@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.schemes
 
+import com.example.farmeasy.ui.localized
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -35,7 +37,7 @@ fun SchemesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Govt Schemes & Subsidies", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Govt Schemes & Subsidies"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -107,10 +109,10 @@ private fun SchemeDetailModal(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(scheme.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(localized(scheme.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = scheme.ministry,
+                    text = localized(scheme.ministry),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
@@ -118,33 +120,33 @@ private fun SchemeDetailModal(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = scheme.access, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(text = scheme.benefitSummary, style = MaterialTheme.typography.bodyMedium)
+                Text(text = localized(scheme.access), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = localized(scheme.benefitSummary), style = MaterialTheme.typography.bodyMedium)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = "Who can benefit", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(text = scheme.eligibility, style = MaterialTheme.typography.bodyMedium)
+                Text(text = localized("Who can benefit"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = localized(scheme.eligibility), style = MaterialTheme.typography.bodyMedium)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (scheme.requiredDocuments.isNotEmpty()) Text(text = "Keep handy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                if (scheme.requiredDocuments.isNotEmpty()) Text(text = localized("Keep handy"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 scheme.requiredDocuments.forEach { doc ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = doc, style = MaterialTheme.typography.bodySmall)
+                        Text(text = localized(doc), style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = "What to do next", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(text = scheme.applicationSteps, style = MaterialTheme.typography.bodyMedium)
+                Text(text = localized("What to do next"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(text = localized(scheme.applicationSteps), style = MaterialTheme.typography.bodyMedium)
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Official information reviewed on ${scheme.lastVerifiedDate}",
+                    text = localized("Official information reviewed on ${scheme.lastVerifiedDate}"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -157,12 +159,12 @@ private fun SchemeDetailModal(
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Official source")
+                Text(localized("Official source"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(localized("Close"))
             }
         }
     )

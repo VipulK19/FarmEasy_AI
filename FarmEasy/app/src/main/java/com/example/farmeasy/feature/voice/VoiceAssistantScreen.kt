@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.voice
 
+import com.example.farmeasy.ui.localized
+
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +39,7 @@ fun VoiceAssistantScreen(
     onNavigate: (String) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    val t = remember(uiState.selectedLanguage) { com.example.farmeasy.ui.components.AdvisorText(uiState.selectedLanguage) }
+    val t = com.example.farmeasy.ui.components.AdvisorText(com.example.farmeasy.ui.LocalAppLanguage.current)
     val currentEvent by rememberUpdatedState(onEvent)
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -69,10 +71,8 @@ fun VoiceAssistantScreen(
                         "एक बार माइक दबाएँ। हर जवाब के बाद फिर सुनेगा, अधिकतम पाँच बार। बंद करने के लिए “रुको” बोलें।",
                         "एकदा माइक दाबा. प्रत्येक उत्तरानंतर पुन्हा ऐकेल, जास्तीत जास्त पाच वेळा. थांबण्यासाठी “थांबा” म्हणा."), style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
-                    Text(t("Phone recognition keeps audio on this device. Whisper sends each recording (up to 15 seconds) through Supabase to Groq for transcription. This includes hands-free turns. FarmEasy does not save the audio.",
-                        "फोन पर आवाज़ यहीं रहती है। Whisper हर रिकॉर्डिंग (१५ सेकंड तक) Supabase से Groq को लिखने के लिए भेजता है, बिना छुए बातचीत में भी। FarmEasy आवाज़ सेव नहीं करता।",
-                        "फोनवर आवाज इथेच राहतो. Whisper प्रत्येक ध्वनिमुद्रण (१५ सेकंदांपर्यंत) Supabase मार्फत Groq कडे मजकुरासाठी पाठवते. हे हात न लावता संवादासाठीही लागू आहे. FarmEasy आवाज साठवत नाही."), style = MaterialTheme.typography.bodySmall)
-                    Option(t("Allow Whisper this session", "इस बार Whisper की अनुमति दें", "या वेळी Whisper ला परवानगी द्या"), uiState.whisper) {
+                    Text(t("Online input sends up to 15 seconds of speech at a time. FarmEasy does not save the audio.", "ऑनलाइन बोलने पर एक बार में 15 सेकंड तक की आवाज़ भेजी जाती है। FarmEasy आवाज़ सेव नहीं करता।", "ऑनलाइन बोलताना एका वेळी 15 सेकंदांपर्यंत आवाज पाठवला जातो. FarmEasy आवाज साठवत नाही."), style = MaterialTheme.typography.bodySmall)
+                    Option(t("Use online voice input", "ऑनलाइन बोलें", "ऑनलाइन बोला"), uiState.whisper) {
                         onEvent(VoiceUiEvent.Whisper(it))
                     }
                 }
@@ -100,9 +100,7 @@ fun VoiceAssistantScreen(
             onDismissRequest = dismiss,
             title = { Text(t("Use online voice input?", "ऑनलाइन बोलकर पूछें?", "ऑनलाइन बोलून विचारायचे?")) },
             text = {
-                Text(t("Your phone can’t hear this language offline. Tap Speak now and repeat your question. For this session, each recording (up to 15 seconds) goes through Supabase to Groq Whisper. FarmEasy does not save audio.",
-                    "फ़ोन इस भाषा को ऑफलाइन नहीं समझ पा रहा है। अभी बोलें दबाकर सवाल दोहराएँ। इस बार हर रिकॉर्डिंग (१५ सेकंड तक) Supabase के ज़रिए Groq Whisper को भेजी जाएगी। FarmEasy आवाज़ सेव नहीं करता।",
-                    "फोनला ही भाषा ऑफलाइन समजत नाही. आता बोला दाबून प्रश्न पुन्हा विचारा. या सत्रातील प्रत्येक ध्वनिमुद्रण (१५ सेकंदांपर्यंत) Supabase मार्फत Groq Whisper कडे पाठवले जाईल. FarmEasy आवाज साठवत नाही."))
+                Text(t("Offline input is unavailable. Send your voice online for this session?", "ऑफ़लाइन सुविधा उपलब्ध नहीं है। इस बार अपनी आवाज़ ऑनलाइन भेजें?", "ऑफलाइन सुविधा उपलब्ध नाही. या वेळी तुमचा आवाज ऑनलाइन पाठवायचा?"))
             },
             confirmButton = {
                 Button(onClick = {
@@ -137,7 +135,7 @@ fun VoiceAssistantScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Voice Kisan Assistant", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Voice Kisan Assistant"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -162,8 +160,8 @@ fun VoiceAssistantScreen(
             )
             Spacer(Modifier.height(12.dp))
             FarmEasyCard {
-                Text(if (uiState.autoLanguage) t("Speaking language • Auto reply", "बोलने की भाषा • जवाब अपने आप", "बोलण्याची भाषा • उत्तर आपोआप")
-                    else t("Language for speaking and replies", "बोलने और जवाब की भाषा", "बोलण्याची आणि उत्तराची भाषा"),
+                Text(localized(if (uiState.autoLanguage) t("Speaking language • Auto reply", "बोलने की भाषा • जवाब अपने आप", "बोलण्याची भाषा • उत्तर आपोआप")
+                    else t("Language for speaking and replies", "बोलने और जवाब की भाषा", "बोलण्याची आणि उत्तराची भाषा")),
                     style = MaterialTheme.typography.titleSmall)
                 com.example.farmeasy.ui.components.LanguageChoices(
                     uiState.selectedLanguage, enabled = !uiState.isListening && !uiState.isProcessing
@@ -186,14 +184,12 @@ fun VoiceAssistantScreen(
                 Icon(Icons.Default.Settings, null)
                 Spacer(Modifier.width(6.dp))
                 Text(t("Voice options", "आवाज़ के विकल्प", "आवाजाचे पर्याय") + " · " +
-                    if (uiState.whisper) "Whisper" else t("Phone", "फोन", "फोन"))
+                    if (uiState.whisper) t("Online", "ऑनलाइन", "ऑनलाइन") else t("Phone", "फोन", "फोन"))
             }
             if (uiState.handsFree) OutlinedButton(onClick = { onEvent(VoiceUiEvent.HandsFree(false)) }) {
                 Text(t("End hands-free mode", "बातचीत बंद करें", "संवाद थांबवा"))
             }
-            Text(t("NVIDIA or Groq receives your question and recent voice context.",
-                "आपका सवाल और पिछला संवाद लिखित रूप में NVIDIA या Groq को भेजा जाता है।",
-                "तुमचा प्रश्न व मागील संवाद मजकूर स्वरूपात NVIDIA किंवा Groq कडे पाठवला जातो."),
+            Text(com.example.farmeasy.ui.privacyReminder(),
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
 
             // Animated Mic Button
@@ -251,7 +247,7 @@ fun VoiceAssistantScreen(
             if (uiState.isSpeaking || uiState.paused) {
                 Row {
                     TextButton(onClick = { onEvent(if (uiState.paused) VoiceUiEvent.Resume else VoiceUiEvent.Pause) }) {
-                        Text(if (uiState.paused) t("Resume","जारी रखें","पुढे वाचा") else t("Pause","रोकें","थांबवा"))
+                        Text(localized(if (uiState.paused) t("Resume","जारी रखें","पुढे वाचा") else t("Pause","रोकें","थांबवा")))
                     }
                     TextButton(onClick = { onEvent(VoiceUiEvent.StopTts) }) {
                         Text(t("Stop", "बंद करें", "बंद करा"))
@@ -260,7 +256,7 @@ fun VoiceAssistantScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            uiState.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            uiState.errorMessage?.let { Text(localized(it), color = MaterialTheme.colorScheme.error) }
             // Transcription & Reply Card
             if (uiState.spokenText.isNotBlank()) {
                 FarmEasyCard {
@@ -291,7 +287,7 @@ fun VoiceAssistantScreen(
                             enabled = !uiState.isListening && !uiState.isProcessing,
                             modifier = Modifier.align(Alignment.End)
                         ) {
-                            Text(if (uiState.isSpeaking) t("Stop reading", "रोकें", "थांबवा") else t("Read aloud", "सुनें", "ऐका"))
+                            Text(localized(if (uiState.isSpeaking) t("Stop reading", "रोकें", "थांबवा") else t("Read aloud", "सुनें", "ऐका")))
                         }
                         Text(uiState.replyLanguage, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Text(uiState.assistantReply, style = MaterialTheme.typography.bodyMedium)
@@ -308,7 +304,7 @@ fun VoiceAssistantScreen(
 private fun Option(label: String, checked: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(checked, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f).padding(end = 8.dp))
+        Text(localized(label), Modifier.weight(1f).padding(end = 8.dp))
         Switch(checked, onCheckedChange = null)
     }
 }

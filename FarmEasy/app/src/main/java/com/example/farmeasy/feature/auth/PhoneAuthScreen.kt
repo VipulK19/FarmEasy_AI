@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.auth
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
@@ -109,6 +111,10 @@ fun PhoneAuthScreen(
                 .padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FarmHeader()
+            if (auth.logoutUnconfirmed.collectAsState().value) {
+                HelpPanel(localized("Signed out on this phone. Server sign-out is unconfirmed."), true)
+                TextButton(onClick = auth::dismissLogoutWarning) { Text(localized("Dismiss")) }
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
                 restoring -> CircularProgressIndicator()
@@ -117,20 +123,20 @@ fun PhoneAuthScreen(
                         run { auth.updateProfile(profile) }
                     }
                     error?.let { HelpPanel(it, true) }
-                    TextButton(onClick = { run { auth.logout() } }, enabled = !busy) { Text("Use another account") }
+                    TextButton(onClick = { run { auth.logout() } }, enabled = !busy) { Text(localized("Use another account")) }
                 }
                 !auth.configured -> {
-                    Text("This build needs Supabase configuration for mobile sign-in.")
+                    Text(localized("This build needs Supabase configuration for mobile sign-in."))
                     if (com.example.farmeasy.BuildConfig.DEBUG) {
-                        Button(onClick = { run { Result.success(auth.loginAsDemoFarmer()) } }) { Text("Open local demo") }
+                        Button(onClick = { run { Result.success(auth.loginAsDemoFarmer()) } }) { Text(localized("Open local demo")) }
                     }
                 }
                 else -> {
                     if (retryRestore) {
-                        Text("Could not restore your session.")
+                        Text(localized("Could not restore your session."))
                         TextButton(onClick = {
                             run { auth.restore().onSuccess { retryRestore = false } }
-                        }, enabled = !busy) { Text("Retry session restore") }
+                        }, enabled = !busy) { Text(localized("Retry session restore")) }
                     }
                     if (!sent) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -148,22 +154,22 @@ fun PhoneAuthScreen(
                                         containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                         contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                     )
-                                ) { Text(label, fontWeight = FontWeight.Bold) }
+                                ) { Text(localized(label), fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
                     if (emailMode && !sent) {
-                        Text(if (registering) "Create account" else "Sign in with email", style = MaterialTheme.typography.titleLarge)
-                        if (registering) Text("Use an email you can open. You’ll need it to confirm your account.")
+                        Text(localized(if (registering) "Create account" else "Sign in with email"), style = MaterialTheme.typography.titleLarge)
+                        if (registering) Text(localized("Use an email you can open. You’ll need it to confirm your account."))
                         OutlinedTextField(email, { email = it; notice = null; error = null }, Modifier.fillMaxWidth()
-                            .semantics { contentType = ContentType.EmailAddress }, label = { Text("Email address") },
+                            .semantics { contentType = ContentType.EmailAddress }, label = { Text(localized("Email address")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                             singleLine = true, enabled = !busy)
                         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth().semantics {
                             contentType = if (registering) ContentType.NewPassword else ContentType.Password
-                        }, label = { Text("Password") }, visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                            trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") } },
-                            supportingText = if (registering) ({ Text("Use at least 8 characters") }) else null,
+                        }, label = { Text(localized("Password")) }, visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(localized(if (visible) "Hide" else "Show")) } },
+                            supportingText = if (registering) ({ Text(localized("Use at least 8 characters")) }) else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             singleLine = true, enabled = !busy)
                         fun checkInbox() {
@@ -180,7 +186,7 @@ fun PhoneAuthScreen(
                                 if (registering) auth.registerEmail(email, password).onSuccess { checkInbox() }
                                 else auth.signInEmail(email, password)
                             }
-                        }) { Text(if (registering) "Create account" else "Sign in with password") }
+                        }) { Text(localized(if (registering) "Create account" else "Sign in with password")) }
                         if (!registering) {
                             OutlinedButton(modifier = actionSize, enabled = !busy && emailSeconds == 0, onClick = {
                                 run {
@@ -192,7 +198,7 @@ fun PhoneAuthScreen(
                                         emailSeconds = 60
                                     }
                                 }
-                            }) { Text(if (emailSeconds > 0) "Request another link in ${emailSeconds}s" else "Email me a sign-in link") }
+                            }) { Text(localized(if (emailSeconds > 0) "Request another link in ${emailSeconds}s" else "Email me a sign-in link")) }
                         }
                         OutlinedButton(modifier = actionSize, enabled = !busy, onClick = {
                             registering = !registering
@@ -200,20 +206,20 @@ fun PhoneAuthScreen(
                             notice = null
                             password = ""
                             visible = false
-                        }) { Text(if (registering) "Already registered? Sign in" else "Create an account") }
+                        }) { Text(localized(if (registering) "Already registered? Sign in" else "Create an account")) }
                         if (!registering && emailSeconds == 0) {
                             TextButton(modifier = actionSize, enabled = !busy && emailSeconds == 0, onClick = {
                                 run { auth.resendSignup(email).onSuccess { checkInbox() } }
-                            }) { Text("Resend first-time verification") }
+                            }) { Text(localized("Resend first-time verification")) }
                         }
                     } else {
-                        Text(if (sent) "Verify SMS code" else "Sign in or register",
+                        Text(localized(if (sent) "Verify SMS code" else "Sign in or register"),
                             style = MaterialTheme.typography.titleLarge)
-                        if (!sent) Text("Enter your 10-digit mobile number. We’ll send a code by SMS.")
+                        if (!sent) Text(localized("Enter your 10-digit mobile number. We’ll send a code by SMS."))
                         OutlinedTextField(
                             value = phone, onValueChange = { phone = it.take(22) },
                             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.PhoneNumber },
-                            label = { Text("Indian mobile number") }, placeholder = { Text("+91") },
+                            label = { Text(localized("Indian mobile number")) }, placeholder = { Text(localized("+91")) },
                             enabled = !busy && !sent, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                         )
@@ -222,14 +228,14 @@ fun PhoneAuthScreen(
                             OutlinedTextField(
                                 value = code, onValueChange = { code = it.filter { c -> c in '0'..'9' }.take(6) },
                                 modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.SmsOtpCode },
-                                label = { Text("Six-digit code") }, enabled = !busy, singleLine = true,
+                                label = { Text(localized("Six-digit code")) }, enabled = !busy, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                             )
                             Button(modifier = actionSize, onClick = { run { auth.verify(phone, code) } }, enabled = !busy && code.length == 6) {
-                                Text("Verify code")
+                                Text(localized("Verify code"))
                             }
                             TextButton(enabled = !busy, onClick = { sent = false; code = ""; error = null }) {
-                                Text("Change number")
+                                Text(localized("Change number"))
                             }
                         }
                         Button(modifier = actionSize, enabled = !busy && seconds == 0 && phone.isNotBlank(), onClick = {
@@ -242,18 +248,18 @@ fun PhoneAuthScreen(
                                 }
                             }
                         }) {
-                            Text(when {
+                            Text(localized(when {
                                 seconds > 0 -> "Wait ${seconds}s"
                                 sent -> "Resend code"
                                 else -> "Send SMS code"
-                            })
+                            }))
                         }
                     }
                     if (!sent) {
                         HorizontalDivider()
                         OutlinedButton(modifier = actionSize, enabled = !busy, onClick = {
                             run { auth.startGoogleSignIn().mapCatching(openBrowser) }
-                        }) { Text("Continue with Google") }
+                        }) { Text(localized("Continue with Google")) }
                     }
                 }
             }
@@ -267,7 +273,7 @@ private val actionSize = Modifier.fillMaxWidth().heightIn(min = 54.dp)
 private fun HelpPanel(message: String, failure: Boolean = false) {
     Surface(shape = RoundedCornerShape(16.dp), color = if (failure) MaterialTheme.colorScheme.errorContainer
         else MaterialTheme.colorScheme.primaryContainer) {
-        Text(message, Modifier.fillMaxWidth().padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        Text(localized(message), Modifier.fillMaxWidth().padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
 
@@ -292,7 +298,7 @@ private fun FarmHeader() {
                 hill(.77f, .53f, 1.1f, Color(0xFF40875A))
                 hill(1.3f, .81f, .73f, Color(0xFF25654D))
             }
-            Text("FarmEasy", Modifier.padding(20.dp), color = Color.White,
+            Text(localized("FarmEasy"), Modifier.padding(20.dp), color = Color.White,
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
     }
@@ -306,35 +312,28 @@ internal fun ProfileForm(phone: String, busy: Boolean, initial: Farmer? = null, 
     var taluka by rememberSaveable { mutableStateOf(initial?.region?.taluka.orEmpty()) }
     var locality by rememberSaveable { mutableStateOf(initial?.region?.locality.orEmpty()) }
     var pin by rememberSaveable { mutableStateOf(initial?.region?.pinCode.orEmpty()) }
-    var language by rememberSaveable { mutableStateOf(initial?.preferredLanguage ?: "English") }
+    val language = com.example.farmeasy.ui.LocalAppLanguage.current
     var locationStep by rememberSaveable { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = locationStep && !busy) { locationStep = false }
-    Text(if (locationStep) "Step 2 of 2" else "Step 1 of 2", color = MaterialTheme.colorScheme.primary)
+    Text(localized(if (locationStep) "Step 2 of 2" else "Step 1 of 2"), color = MaterialTheme.colorScheme.primary)
     LinearProgressIndicator(progress = { if (locationStep) 1f else .5f }, modifier = Modifier.fillMaxWidth())
     if (!locationStep) {
-        Text("About you", style = MaterialTheme.typography.headlineSmall)
+        Text(localized("About you"), style = MaterialTheme.typography.headlineSmall)
         Text(email.ifBlank { phone }, style = MaterialTheme.typography.bodyMedium)
         OnboardingField("Full name", name, 100) { name = it }
-        Text("Preferred language", style = MaterialTheme.typography.titleMedium)
-        listOf("English" to "English", "Hindi" to "हिन्दी", "Marathi" to "मराठी").forEach { (option, label) ->
-            FilterChip(language == option, { language = option }, label = {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
-            }, modifier = actionSize, enabled = !busy,
-                leadingIcon = { RadioButton(selected = language == option, onClick = null) })
-        }
         Button(onClick = { locationStep = true }, modifier = actionSize, enabled = !busy && name.trim().length >= 2) {
-            Text("Next · Farm location")
+            Text(localized("Next · Farm location"))
         }
         return
     }
-    Text("Where is your farm?", style = MaterialTheme.typography.headlineSmall)
-    Text("Your location helps us show local weather and market prices.")
+    Text(localized("Where is your farm?"), style = MaterialTheme.typography.headlineSmall)
+    Text(localized("Your location helps us show local weather and market prices."))
     OnboardingField("State", state, 80) { state = it }
     OnboardingField("District", district, 80) { district = it }
     OnboardingField("Taluka or tehsil", taluka, 80) { taluka = it }
     OnboardingField("Village or city", locality, 120) { locality = it }
     OnboardingField("6-digit PIN code", pin, 6, KeyboardType.Number) { pin = it.filter { c -> c in '0'..'9' } }
-    if (pin.isNotEmpty() && !Regex("[1-9][0-9]{5}").matches(pin)) Text("Enter a 6-digit PIN starting with 1 to 9.")
+    if (pin.isNotEmpty() && !Regex("[1-9][0-9]{5}").matches(pin)) Text(localized("Enter a 6-digit PIN starting with 1 to 9."))
     val original = initial?.region?.takeIf {
         it.locality == locality.trim() && it.district == district.trim() && it.state == state.trim() &&
             it.taluka == taluka.trim() && it.pinCode == pin
@@ -346,12 +345,12 @@ internal fun ProfileForm(phone: String, busy: Boolean, initial: Farmer? = null, 
             pin, original?.latitude, original?.longitude, "Asia/Kolkata")
         onSave((initial ?: Farmer(name = "", phone = phone, email = email)).copy(name = name.trim(), phone = phone, state = region.state,
             district = region.district, preferredLanguage = language, region = region))
-    }) { Text("Save profile") }
-    TextButton(modifier = actionSize, enabled = !busy, onClick = { locationStep = false }) { Text("Back to your details") }
+    }) { Text(localized("Save profile")) }
+    TextButton(modifier = actionSize, enabled = !busy, onClick = { locationStep = false }) { Text(localized("Back to your details")) }
 }
 
 @Composable
 private fun OnboardingField(label: String, value: String, limit: Int, keyboard: KeyboardType = KeyboardType.Text, changed: (String) -> Unit) {
     OutlinedTextField(value, { changed(it.take(limit)) }, Modifier.fillMaxWidth(),
-        label = { Text(label) }, keyboardOptions = KeyboardOptions(keyboardType = keyboard), singleLine = true)
+        label = { Text(localized(label)) }, keyboardOptions = KeyboardOptions(keyboardType = keyboard), singleLine = true)
 }

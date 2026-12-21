@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.farm
 
+import com.example.farmeasy.ui.localized
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,7 +37,7 @@ fun AddEditFarmScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add a farm", fontWeight = FontWeight.Bold) },
+                title = { Text(localized("Add a farm"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -52,7 +54,7 @@ fun AddEditFarmScreen(
                 .padding(Spacing.medium)
         ) {
             Text(
-                text = "Enter your farm name and size, then choose its village.",
+                text = localized("Enter your farm name and size, then choose its village."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -91,7 +93,7 @@ fun AddEditFarmScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             com.example.farmeasy.ui.components.PlacePicker(
-                initial = uiState.village, language = uiState.language, onEdit = { onEvent(FarmUiEvent.LocationChanged(null)) }
+                initial = uiState.village, language = com.example.farmeasy.ui.LocalAppLanguage.current, onEdit = { onEvent(FarmUiEvent.LocationChanged(null)) }
             ) { onEvent(FarmUiEvent.LocationChanged(it)) }
             uiState.place?.let { Text(it.label, color = MaterialTheme.colorScheme.primary) }
 

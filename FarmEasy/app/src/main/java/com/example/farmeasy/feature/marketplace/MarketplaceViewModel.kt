@@ -2,7 +2,7 @@ package com.example.farmeasy.feature.marketplace
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import com.example.farmeasy.core.ml.decodeCropImage
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
@@ -42,6 +42,8 @@ internal fun fields(vararg args: Pair<String,Any?>) = buildJsonObject {
 class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewModel() {
     var data by mutableStateOf(empty)
         private set
+    var documentId by mutableStateOf("")
+    var documentUrl by mutableStateOf("")
     var page by mutableStateOf("Shop")
     var quote by mutableStateOf(empty)
     var launchPayment by mutableStateOf(empty)
@@ -50,16 +52,22 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
     var coupon by mutableStateOf("")
     var pickup by mutableStateOf(false)
     var buyerType by mutableStateOf("Household")
+    var orderId by mutableStateOf("")
+    var addressReturn by mutableStateOf("Shop")
     var liveUpdate by mutableStateOf("")
     suspend fun watchOrders() {
         service.changes().collect {
             while (busy) delay(250)
+            val beforeData=data
             val before=data.rows("notices").firstOrNull()?.id
             try {
                 val latest=service.request(fields("op" to "snapshot"))
-                if (!busy && before!=latest.rows("notices").firstOrNull()?.id) {
-                    data=latest
-                    liveUpdate="Order update • "+latest.rows("notices").firstOrNull()?.str("status").orEmpty().replace('_',' ')
+                while(busy) delay(250)
+                val snapshot=if(beforeData===data)latest else service.request(fields("op" to "snapshot"))
+                if(!busy){
+                    data=snapshot
+                    if(before!=snapshot.rows("notices").firstOrNull()?.id)
+                    liveUpdate="Update • "+latest.rows("notices").firstOrNull()?.str("status").orEmpty().replace('_',' ')
                 }
             } catch(e:CancellationException) { throw e } catch(_:Exception) { liveUpdate="Refresh for the latest orders" }
         }
@@ -67,13 +75,22 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
     private var requestId = ""
     init { run("snapshot") }
 
-    fun go(next:String) { page=next; message=""; quote=empty; liveUpdate="" }
+    fun go(next:String) {
+        if(next=="Addresses")addressReturn=page
+        if(next=="Orders")orderId=""
+        documentUrl="";page=next; message=""; quote=empty; liveUpdate="" }
 
-    fun run(op:String, args:RowData=empty, next:String?=null, photo:Pair<Context,Uri>?=null) {
-        if (busy) return
+    fun run(op:String, args:RowData=empty, next:String?=null, photo:Pair<Context,Uri>?=null, onSaved:(()->Unit)?=null) {
+        if (busy) {
+            if (photo != null) message="Wait for this update, then choose the photo again."
+            return
+        }
+        if(op!="document")documentUrl=""
         busy=true
-        message=""
+        message=if(photo==null) "" else "Preparing photo…"
         viewModelScope.launch {
+            var uploaded=false
+            var listingSaved=false
             try {
                 val payload = buildJsonObject {
                     args.forEach { (k,v)-> put(k,v) }
@@ -85,26 +102,44 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                     }
                     if (op=="place") { put("id",requestId); put("quote",quote) }
                 }
-                val image = photo?.let { withContext(Dispatchers.IO) { jpeg(it.first,it.second) } }
-                val result = service.request(payload,image)
+                val image = photo?.let { withContext(Dispatchers.IO) { marketplaceJpeg(it.first,it.second) } }
+                if(image!=null) message=if(op=="proof") "Uploading private proof…" else "Saving product photo…"
+                val result = if(op=="product" && image!=null) {
+                    val listing=service.request(payload)
+                    listingSaved=true
+                    onSaved?.invoke()
+                    check(listing.id.isNotBlank())
+                    service.request(fields("op" to "image","id" to listing.id),image)
+                } else service.request(payload,image)
+                uploaded=image!=null
+                if(!listingSaved) onSaved?.invoke()
+                if(op=="document"){ documentId=args.id;documentUrl=result.str("url");return@launch }
                 if (op=="quote") {
                     quote=result
+                    page="Checkout"
                     requestId=UUID.randomUUID().toString()
                     return@launch
                 }
+                if(page=="Checkout" && op=="snapshot") page="Cart"
                 quote=empty
-                if (op=="pay") { launchPayment=result; return@launch }
+                if (op=="pay") { orderId=args.id;launchPayment=result; return@launch }
                 if (op=="place") {
+                    orderId=result.id
                     page="Orders"
                     coupon=""
                     message=if (args.str("method")=="cod") "COD order confirmed" else "Order reserved. Complete payment within 15 minutes."
                 } else {
+                    if(op in listOf("abort","verify","sync"))orderId=args.id
                     if (next!=null) page=next
                     message=when(op){
+                        "proof" -> "Private proof uploaded"
+                        "image" -> "Product photo uploaded"
+                        "product" -> if(uploaded) "Listing and photo saved" else "Listing saved"
                         "snapshot" -> ""
                         "verify","sync","abort" -> "Order status • "+result.str("status").replace('_',' ')
                         "register" -> "Application submitted for review"
                         "refund" -> "Check refund status below"
+                        "cart","wish" -> ""
                         else -> "Updated"
                     }
                 }
@@ -114,25 +149,35 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
             } catch(e:CancellationException) { throw e }
             catch(e:Exception) {
                 quote=empty
-                if(op in listOf("place","verify","abort","pay")) page="Orders"
-                message=(e as? ShopError)?.message ?: "Couldn’t confirm. Refresh and check orders before retrying."
+                if(op in listOf("place","verify","abort","pay")) page="Orders" else if(page=="Checkout")page="Cart"
+                if(listingSaved && !uploaded) {
+                    try { data=service.request(fields("op" to "snapshot")) }
+                    catch(cancel:CancellationException){throw cancel}
+                    catch(_:Exception){ /* Refresh remains available. */ }
+                }
+                message=when {
+                    uploaded -> "Photo saved. Refresh to see the latest version."
+                    listingSaved -> "Listing saved. Refresh and check its photos before retrying the upload."
+                    e is ShopError -> e.message.orEmpty()
+                    photo!=null -> "Photo upload could not be confirmed. Check your connection and refresh."
+                    else -> "Couldn’t confirm. Refresh and check orders before retrying."
+                }
             } finally { busy=false }
         }
     }
 
-    private fun jpeg(context:Context, uri:Uri):ByteArray {
-        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
-        require(bounds.outWidth>0 && bounds.outHeight>0)
-        val options=BitmapFactory.Options().apply {
-            while(maxOf(bounds.outWidth,bounds.outHeight)/inSampleSize>1400) inSampleSize*=2
+}
+
+internal fun marketplaceJpeg(context:Context, uri:Uri):ByteArray {
+    val bitmap=try { decodeCropImage(context,uri,1400) }
+    catch(_:Exception) { throw ShopError("Cannot read this image. Choose another photo saved on your phone.") }
+    try {
+        val buffer=ByteArrayOutputStream()
+        for(quality in listOf(88,78,65,50)) {
+            buffer.reset()
+            if(bitmap.compress(Bitmap.CompressFormat.JPEG,quality,buffer) && buffer.size() in 1..1_500_000)
+                return buffer.toByteArray()
         }
-        val bitmap=context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
-            ?: throw ShopError("Select a valid product photo")
-        return try { ByteArrayOutputStream().use {
-            bitmap.compress(Bitmap.CompressFormat.JPEG,82,it)
-            if(it.size()>1500000) throw ShopError("Choose a smaller photo")
-            it.toByteArray()
-        } } finally { bitmap.recycle() }
-    }
+        throw ShopError("Choose a smaller photo.")
+    } finally { bitmap.recycle() }
 }

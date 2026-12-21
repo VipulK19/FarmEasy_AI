@@ -66,42 +66,6 @@ object SampleData {
         )
     )
 
-    val sampleDealers = listOf(
-        Dealer(
-            id = "dealer_001",
-            businessName = "Kisan Agro Seva Kendra",
-            dealerType = "Fertilizers & Hybrid Seeds",
-            address = "Shop 12, APMC Market Yard, Pune - 411037",
-            phone = "+91 94220 11223",
-            latitude = 18.5204,
-            longitude = 73.8567,
-            distanceKm = 2.4,
-            verified = true
-        ),
-        Dealer(
-            id = "dealer_002",
-            businessName = "Maharashtra Krishi Vikas Agency",
-            dealerType = "Bio-Pesticides & Micro-Nutrients",
-            address = "Opposite Panchayat Samiti, Haveli, Pune - 412207",
-            phone = "+91 98230 44556",
-            latitude = 18.5310,
-            longitude = 73.8680,
-            distanceKm = 4.1,
-            verified = true
-        ),
-        Dealer(
-            id = "dealer_003",
-            businessName = "Mahindra Krishi Mitra Equipment",
-            dealerType = "Tractor & Drip Irrigation Implements",
-            address = "Pune-Solapur Highway, Hadapsar, Pune - 411028",
-            phone = "+91 97650 77889",
-            latitude = 18.5020,
-            longitude = 73.9280,
-            distanceKm = 7.8,
-            verified = true
-        )
-    )
-
     val sampleRecommendations = listOf(
         AgriculturalRecommendation(
             id = "rec_001",

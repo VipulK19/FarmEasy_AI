@@ -31,6 +31,8 @@ import com.example.farmeasy.ui.components.NetworkStatusIndicator
 @Composable
 fun FarmEasyNavGraph(
     appContainer: AppContainer,
+    openInbox: Boolean = false,
+    consumed: () -> Unit = {},
     navController: NavHostController = rememberNavController()
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -42,7 +44,7 @@ fun FarmEasyNavGraph(
 
     val bottomNavRoutes = setOf(
         Screen.Home.route,
-        Screen.Chatbot.route,
+        Screen.Marketplace.route,
         Screen.FarmList.route,
         Screen.Services.route,
         Screen.Profile.route
@@ -74,10 +76,16 @@ fun FarmEasyNavGraph(
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(openInbox,currentRoute) {
+        if (openInbox && navBackStackEntry != null) {
+            navigate(Screen.Notifications.route)
+            consumed()
+        }
+    }
     Scaffold(
         modifier = Modifier.imePadding(),
         bottomBar = {
-            if (currentRoute in bottomNavRoutes) {
+            if ((currentRoute in bottomNavRoutes && currentRoute != Screen.Marketplace.route) || currentRoute == Screen.Chatbot.route) {
                 FarmEasyBottomNavigation(currentRoute, ::navigate)
             }
         }
@@ -99,7 +107,10 @@ fun FarmEasyNavGraph(
                     composable(Screen.Home.route) {
                         val viewModel: DashboardViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                        val alerts by remember(appContainer) { appContainer.notificationRepository.getNotifications() }
+                            .collectAsStateWithLifecycle(initialValue = emptyList())
                         DashboardScreen(
+                            unread = alerts.count { !it.isRead },
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
                             onNavigate = ::navigate
@@ -212,7 +223,7 @@ fun FarmEasyNavGraph(
                     // Marketplace
                     composable(Screen.Marketplace.route) {
                         val viewModel: MarketplaceViewModel = viewModel(factory = factory)
-                        MarketplaceScreen(viewModel) { navController.popBackStack() }
+                        MarketplaceScreen(viewModel, appBar = { FarmEasyBottomNavigation(currentRoute, ::navigate) }) { navController.popBackStack() }
                     }
 
                     // Weather
@@ -245,6 +256,8 @@ fun FarmEasyNavGraph(
                         NotificationsScreen(
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
+                            onMarket = { navigate(Screen.Marketplace.route) },
+                            onWeather = { navigate(Screen.Weather.route) },
                             onNavigateBack = { navController.popBackStack() }
                         )
                     }
