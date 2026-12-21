@@ -38,6 +38,9 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
     val configured get() = service.configured
     val projectNamespace get() = service.projectNamespace
     private val lock = Mutex()
+    private val revocationWarning = MutableStateFlow(false)
+    val logoutUnconfirmed = revocationWarning.asStateFlow()
+    fun dismissLogoutWarning() { revocationWarning.value = false }
     private var session: SupabaseSession? = null
     private var expiration = 0L
     private val farmer = MutableStateFlow<Farmer?>(null)
@@ -60,6 +63,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
 
     private fun remember(value: SupabaseSession) {
         store.write(value.refreshToken, projectNamespace)
+        revocationWarning.value = false
         session = value
         expiration = SystemClock.elapsedRealtime() + value.expiresIn * 1000
     }
@@ -71,7 +75,7 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
     }
 
     suspend fun restore() = action {
-        if (!configured || farmer.value?.isDemoUser == true) return@action
+        if (!configured || farmer.value != null) return@action
         val refresh = try { session?.refreshToken ?: store.read(projectNamespace) }
         catch (_: GeneralSecurityException) {
             store.clear()
@@ -192,8 +196,19 @@ class AuthRepositoryImpl(private val service: SupabaseAuthService, private val s
         session = null
         pendingGoogle.clear()
         identity.value = null
-        farmer.value = null
-        if (active != null) service.logout(active.accessToken)
+        // The screen's scope is cancelled on sign-out. Finish bounded revocation independently.
+        withContext(kotlinx.coroutines.NonCancellable) {
+            revocationWarning.value = active != null
+            farmer.value = null
+            if (active != null) {
+                val confirmed = kotlinx.coroutines.withTimeoutOrNull(6000) {
+                    service.logout(active.accessToken)
+                    true
+                } == true
+                check(confirmed) { "Remote sign-out could not be confirmed." }
+                revocationWarning.value = false
+            }
+        }
     }
 
     override suspend fun loginAsDemoFarmer(): Farmer {

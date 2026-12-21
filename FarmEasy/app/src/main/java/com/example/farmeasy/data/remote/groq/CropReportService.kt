@@ -131,7 +131,8 @@ class CropReportService(
             put("preventive_measures", prediction.preventiveMeasures)
             put("report", Json.encodeToJsonElement(report))
         }
-        check(client.post("$images/$path") {
+        check(client.post("$base/functions/v1/crop-report") {
+            header("X-Report-Id", report.id)
             authorize(token)
             contentType(ContentType.Image.JPEG)
             setBody(jpeg)

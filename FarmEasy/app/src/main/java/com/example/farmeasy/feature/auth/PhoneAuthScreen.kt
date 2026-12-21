@@ -111,6 +111,10 @@ fun PhoneAuthScreen(
                 .padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FarmHeader()
+            if (auth.logoutUnconfirmed.collectAsState().value) {
+                HelpPanel(localized("Signed out on this phone. Server sign-out is unconfirmed."), true)
+                TextButton(onClick = auth::dismissLogoutWarning) { Text(localized("Dismiss")) }
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
                 restoring -> CircularProgressIndicator()

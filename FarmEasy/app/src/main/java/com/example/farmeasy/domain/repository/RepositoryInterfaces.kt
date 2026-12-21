@@ -50,6 +50,7 @@ interface SchemeRepository {
 }
 
 interface DealerRepository {
+    suspend fun rate(id: String, stars: Int)
     suspend fun nearby(place: WeatherPlace, radius: Int): List<Dealer>
     suspend fun favourite(id: String, save: Boolean)
 }

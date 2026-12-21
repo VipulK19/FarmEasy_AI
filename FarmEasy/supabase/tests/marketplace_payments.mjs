@@ -1,3 +1,4 @@
+import { testImage } from "./jpeg_fixture.mjs"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
@@ -143,7 +144,7 @@ test('proof uploads use private storage and ignore supplied file names',async()=
  }
  const res=await handle(new Request('https://example.org',{method:'POST',headers:{
    authorization:'Bearer buyer','Content-Type':'image/jpeg','X-Product':'supplier-proof'
- },body:new Uint8Array([255,216,255,217])}))
+ },body:testImage}))
  assert.equal(res.status,200)
  assert.ok(uploaded)
  assert.deepEqual(ops.map(x=>x.op),['proof_check','proof'])

@@ -67,12 +67,13 @@ internal fun rankDealers(rows:List<Dealer>, place:WeatherPlace, radius:Int):List
 data class DealerUiState(
     val place:WeatherPlace?=null, val radius:Int=50, val dealers:List<Dealer> = emptyList(),
     val loading:Boolean=false, val failed:Boolean=false, val saving:String?=null, val saveError:Boolean=false,
-    val locating:Boolean=false, val gps:Boolean=false, val accuracy:Int?=null, val locationFailed:Boolean=false
+    val ratingFailed:Boolean=false, val locating:Boolean=false, val gps:Boolean=false, val accuracy:Int?=null, val locationFailed:Boolean=false
 )
 
 sealed interface DealerUiEvent {
     data class Centre(val place:WeatherPlace,val accuracy:Int?=null):DealerUiEvent
     data class Radius(val km:Int):DealerUiEvent
+    data class Rate(val id:String,val stars:Int):DealerUiEvent
     data class Save(val dealer:Dealer):DealerUiEvent
     object Refresh:DealerUiEvent
     object Locating:DealerUiEvent
@@ -100,6 +101,18 @@ class DealerViewModel(private val repository:DealerRepository):ViewModel() {
                 load()
             }
             DealerUiEvent.Refresh -> load()
+            is DealerUiEvent.Rate -> {
+                if(state.value.saving!=null || state.value.loading)return
+                state.update { it.copy(saving=event.id,ratingFailed=false) }
+                viewModelScope.launch {
+                    try {
+                        writes.withLock { repository.rate(event.id,event.stars) }
+                        load()
+                    } catch(e:CancellationException){throw e}
+                    catch(_:Exception){state.update { it.copy(ratingFailed=true) }}
+                    finally { state.update { it.copy(saving=null) } }
+                }
+            }
             is DealerUiEvent.Save -> {
                 if(state.value.saving!=null || state.value.loading)return
                 val d=event.dealer

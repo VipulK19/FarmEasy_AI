@@ -1,3 +1,4 @@
+import { cleanJpeg } from "../_shared/jpeg.ts";
 // This endpoint accepts user JWTs or signed Razorpay events. No client-supplied actor or prices.
 const enc = new TextEncoder();
 type Obj = Record<string, any>;
@@ -11,7 +12,7 @@ class RefundRejected extends Fault {}
 export async function signed(secret:string,data:Uint8Array,signature:string) {
   if(!secret || !/^[0-9a-f]{64}$/i.test(signature)) return false;
   const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
-  return crypto.subtle.verify("HMAC",key,Uint8Array.from(signature.match(/../g)!,x=>parseInt(x,16)),data);
+  return crypto.subtle.verify("HMAC",key,Uint8Array.from(signature.match(/../g)!,x=>parseInt(x,16)),new Uint8Array(data));
 }
 const publicOps=new Set(["support","respond","register","approval","farm","retire_demo","address","select_address","delete_address","zone","remove_zone",
  "coupon","remove_coupon","product","archive","wish","cart","review","retry","transition","quote","place","remove_image"]);
@@ -113,11 +114,11 @@ export async function handle(req:Request){
       if(!(await rpc(uid,"snapshot")).admin)throw new Fault("Admin required",403);
     }else if(proof)await rpc(uid,"proof_check");
     else await rpc(uid,"image_check",{id});
-    const bytes=await read(req,1500000);
-    if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes.at(-2)!==255||bytes.at(-1)!==217)throw new Fault("Choose a JPEG");
+    const bytes=cleanJpeg(await read(req,1500000),1500000,1600);
+    if(!bytes)throw new Fault("Choose a valid JPEG up to 1600 pixels per side.");
     const path=seed?seed[0]:(proof?uid+"/":"")+crypto.randomUUID()+".jpg";
     const bucket=proof?"supplier-proof":"shop-images";
-    const upload=await call(base+"/storage/v1/object/"+bucket+"/"+path,{method:"POST",headers:{...headers,"Content-Type":"image/jpeg","cache-control":proof?"0":"86400",...(seed?{"x-upsert":"true"}:{})},body:bytes});
+    const upload=await call(base+"/storage/v1/object/"+bucket+"/"+path,{method:"POST",headers:{...headers,"Content-Type":"image/jpeg","cache-control":proof?"0":"86400",...(seed?{"x-upsert":"true"}:{})},body:new Uint8Array(bytes)});
     if(!upload.ok)throw new Fault("Image upload failed",503);
     if(seed)return reply({path});
     try{return reply(await rpc(uid,proof?"proof":"image",proof?{path}:{id,path}));}

@@ -2,7 +2,6 @@ package com.example.farmeasy.feature.dashboard
 
 import com.example.farmeasy.ui.localized
 
-import com.example.farmeasy.ui.components.WrappingCardRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +23,7 @@ import com.example.farmeasy.ui.theme.Spacing
 
 @Composable
 fun DashboardScreen(
+    unread: Int = 0,
     uiState: DashboardUiState,
     onEvent: (DashboardUiEvent) -> Unit,
     onNavigate: (String) -> Unit
@@ -34,7 +34,9 @@ fun DashboardScreen(
                 title = "FarmEasy",
                 actions = {
                     IconButton(onClick = { onNavigate(Screen.Notifications.route) }) {
-                        Icon(imageVector = Icons.Default.Notifications, contentDescription = "Alerts")
+                        BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) {
+                            Icon(imageVector = Icons.Default.Notifications, contentDescription = localized("Alerts"))
+                        }
                     }
                     IconButton(onClick = { onNavigate(Screen.VoiceAssistant.route) }) {
                         Icon(imageVector = Icons.Default.Mic, contentDescription = "Voice Assistant")
@@ -195,26 +197,14 @@ fun DashboardScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Recommended Agri-Actions
+            FarmNewsSection()
             if (uiState.recommendations.isNotEmpty()) {
-                WrappingCardRow {
-                    Text(
-                        text = localized("Prioritized Field Advisory"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(onClick = { onNavigate(Screen.Recommendations.route) }) {
-                        Text(localized("View All"))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                uiState.recommendations.take(2).forEach { rec ->
-                    RecommendationCard(recommendation = rec)
-                    Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(onClick = { onNavigate(Screen.Recommendations.route) },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(localized("Prioritized Field Advisory"))
                 }
             }
+            Spacer(Modifier.height(12.dp))
 
             // Legal & Agronomic disclaimer
             Surface(

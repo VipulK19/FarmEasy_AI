@@ -243,7 +243,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             }
                             SellerPicker("Choose product category",category,d.valuesOf("categories")){category=it}
                             keys.zip(listOf("Product name","Pack size or unit","Description","List price ₹","Discount per unit ₹","Total stock including held")).forEach{(k,label)->
-                                Field(label,values.getValue(k)){values[k]=it}
+                                if(k!="unit") Field(label,values.getValue(k)){values[k]=it}
                             }
                             var grade by remember{mutableStateOf(p.str("grade").ifBlank{"Grade A"})}
                             var harvested by remember{mutableStateOf(p.str("harvested"))}
@@ -251,7 +251,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             var method by remember{mutableStateOf(p.str("farming"))}
                             var minimum by remember{mutableStateOf(p.str("bulk_min").ifBlank{"10"})}
                             var bulk by remember{mutableStateOf(if(p.num("bulk_price")>0)money(p.num("bulk_price")).drop(1) else "")}
-                            SellerPicker("Choose a standard unit",values["unit"].orEmpty(),listOf("kg","quintal","tonne","dozen","piece")){values["unit"]=it}
+                            SellerPicker("Choose a standard unit",values["unit"].orEmpty(),saleUnits){values["unit"]=it}
                             SellerPicker("Quality grade",grade,listOf("Grade A","Grade B","Premium","Standard")){grade=it}
                             Field("Harvest date YYYY-MM-DD",harvested){harvested=it}
                             Field("Freshness and storage",freshness){freshness=it}
@@ -261,7 +261,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             val price=paise(values.getValue("price"))
                             val discount=paise(values.getValue("discount"))
                             val stock=values.getValue("stock").toIntOrNull()
-                            Action("Save listing",!vm.busy&&category.isNotBlank()&&price!=null&&discount!=null&&price-discount>=100&&stock!=null&&stock>=0&&(bulk.isBlank()||paise(bulk)!=null)&&(minimum.toIntOrNull()?:0)>=2){
+                            Action("Save listing",!vm.busy&&category.isNotBlank()&&price!=null&&discount!=null&&price-discount>=100&&stock!=null&&stock>=0&&(bulk.isBlank()||paise(bulk)!=null)&&(minimum.toIntOrNull()?:0) in 2..99 && values["unit"] in saleUnits){
                                 vm.run("product",fields("seller" to id,"id" to p.id.takeIf{it.isNotEmpty()},"category" to category,
                                     "name" to values["name"],"unit" to values["unit"],"description" to values["description"],
                                     "grade" to grade,"harvested" to harvested.takeIf{it.isNotBlank()},"freshness" to freshness,"farming" to method,
@@ -289,3 +289,5 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
     }
 
 }
+
+internal val saleUnits = listOf("kg","100 g","250 g","500 g","750 g","quintal","tonne","dozen","piece","pack","litre","250 ml","500 ml")

@@ -1,10 +1,13 @@
 import java.util.Properties
 
 plugins {
+    id("com.google.gms.google-services") version "4.4.4" apply false
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
@@ -59,6 +62,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
     implementation("com.razorpay:checkout:1.6.41")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

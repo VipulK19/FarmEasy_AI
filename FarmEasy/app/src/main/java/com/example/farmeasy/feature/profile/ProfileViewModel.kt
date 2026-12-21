@@ -118,8 +118,9 @@ class ProfileViewModel(
 
     private fun logout() {
         viewModelScope.launch {
-            authRepository.logout()
-            _uiState.update { it.copy(isLoggedOut = true, showLogoutConfirmation = false) }
+            val result = authRepository.logout()
+            _uiState.update { it.copy(isLoggedOut = result.isSuccess, showLogoutConfirmation = false,
+                profileError = if(result.isFailure) "Could not confirm sign-out." else null) }
         }
     }
 }

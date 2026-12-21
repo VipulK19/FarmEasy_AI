@@ -1,3 +1,5 @@
+import { savePhoto } from "../_shared/crop-upload.ts";
+import { cleanJpeg } from "../_shared/jpeg.ts";
 import { withBudget } from "../_shared/budget.ts";
 import { complete, providers, ProviderLimit } from "../_shared/ai.ts";
 
@@ -111,6 +113,7 @@ Deno.serve(async (request) => {
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return respond(401, { error: "Sign in required" });
 
+  if(request.headers.get("content-type")?.split(";")[0]==="image/jpeg") return savePhoto(request,authorization);
   let input: { image?: string; language?: string; region?: string; weather?: number[]; local?: string; route?: string; knownCrop?: string } | null;
   try {
     const reader = request.body?.getReader();
@@ -150,7 +153,13 @@ Deno.serve(async (request) => {
     try {
       const hint = knownCrop ? " Farmer suggests " + knownCrop +
         ". Use only if visually consistent. Reject contradictory images and never infer health from the suggestion." : "";
-      const vision = await complete(order, { prompt: visionPrompt.replace("LANGUAGE", language) + hint, jpeg: image });
+      let clean: Uint8Array | null;
+      try { clean=cleanJpeg(Uint8Array.from(atob(image),c=>c.charCodeAt(0)),1000000,1024); }
+      catch { clean=null; }
+      if(!clean) return respond(400,{error:"Invalid JPEG"});
+      let raw="";
+      for(let i=0;i<clean.length;i+=8192) raw+=String.fromCharCode(...clean.subarray(i,i+8192));
+      const vision = await complete(order, { prompt: visionPrompt.replace("LANGUAGE", language) + hint, jpeg: btoa(raw) });
       const result = vision.value;
       const metrics = ({provider, model, ms, tokens}: typeof vision) => ({provider, model, ms, tokens});
       const { clear, part, status, condition: candidate, observed } = result ?? {};

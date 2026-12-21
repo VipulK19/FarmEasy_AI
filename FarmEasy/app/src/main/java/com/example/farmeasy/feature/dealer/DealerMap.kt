@@ -6,6 +6,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -58,6 +60,26 @@ private fun y(lat:Double)=(1-asinh(tan(Math.toRadians(lat.coerceIn(-85.05,85.05)
 
 @Composable internal fun DealerMap(place:WeatherPlace,radius:Int,dealers:List<Dealer>,gps:Boolean,select:(Dealer)->Unit){
     val uri=LocalUriHandler.current
+    var group by remember(dealers,place,radius){ mutableStateOf(emptyList<Dealer>()) }
+    if(group.isNotEmpty()) AlertDialog(
+        onDismissRequest={group=emptyList()},
+        title={Text(localized("Agri Dealer Locator"))},
+        text={
+            LazyColumn {
+                items(group,key={it.id}) { d ->
+                    Column(Modifier.fillMaxWidth().testTag("choice-"+d.id).clickable {
+                        group=emptyList()
+                        select(d)
+                    }.padding(vertical=12.dp)){
+                        Text(d.name,style=MaterialTheme.typography.titleMedium)
+                        Text("%.2f km".format(d.distanceKm)+" · "+d.address)
+                    }
+                    HorizontalDivider()
+                }
+            }
+        },
+        confirmButton={ TextButton({group=emptyList()}){Text(localized("Back"))} }
+    )
     BoxWithConstraints(Modifier.fillMaxWidth().height(350.dp).clipToBounds().background(Color(0xffe7eee8))){
         val w=constraints.maxWidth
         val h=constraints.maxHeight
@@ -89,11 +111,25 @@ private fun y(lat:Double)=(1-asinh(tan(Math.toRadians(lat.coerceIn(-85.05,85.05)
                             Modifier.offset { IntOffset((i.toDouble()*size-left).roundToInt(),(j.toDouble()*size-top).roundToInt()) }.requiredSize(edge))
                     }
                 }
-            dealers.asReversed().forEach { d ->
+            // A shared target opens a picker so even co-located shops are reachable.
+            val gap=with(LocalDensity.current){44.dp.roundToPx()}
+            val groups=linkedMapOf<IntOffset,MutableList<Dealer>>()
+            for(d in dealers){
                 val point=position(d.latitude,d.longitude)
-                if(point.x in 0..w && point.y in 0..h) key(d.id) {
-                    IconButton({select(d)},Modifier.offset { point-IntOffset(22.dp.roundToPx(),39.dp.roundToPx()) }.size(44.dp)){
-                        Icon(Icons.Default.LocationOn,d.name,Modifier.size(36.dp),tint=Color(0xff006638))
+                if(point.x !in 0..w || point.y !in 0..h)continue
+                val anchor=groups.keys.firstOrNull{abs(it.x-point.x)<gap && abs(it.y-point.y)<gap} ?: point
+                groups.getOrPut(anchor){mutableListOf()}.add(d)
+            }
+            groups.forEach { (point,members) ->
+                val d=members.first()
+                key(d.id){
+                    IconButton({if(members.size==1)select(d) else group=members},
+                        Modifier.offset { point-IntOffset(22.dp.roundToPx(),39.dp.roundToPx()) }
+                            .size(44.dp).testTag("marker-"+d.id)){
+                        if(members.size==1) Icon(Icons.Default.LocationOn,d.name,Modifier.size(36.dp),tint=Color(0xff006638))
+                        else Surface(shape=CircleShape,color=Color(0xff006638)){
+                            Text(members.size.toString(),Modifier.padding(horizontal=10.dp,vertical=7.dp),color=Color.White)
+                        }
                     }
                 }
             }

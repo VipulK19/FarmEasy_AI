@@ -31,6 +31,8 @@ import com.example.farmeasy.ui.components.NetworkStatusIndicator
 @Composable
 fun FarmEasyNavGraph(
     appContainer: AppContainer,
+    openInbox: Boolean = false,
+    consumed: () -> Unit = {},
     navController: NavHostController = rememberNavController()
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -74,6 +76,12 @@ fun FarmEasyNavGraph(
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(openInbox,currentRoute) {
+        if (openInbox && navBackStackEntry != null) {
+            navigate(Screen.Notifications.route)
+            consumed()
+        }
+    }
     Scaffold(
         modifier = Modifier.imePadding(),
         bottomBar = {
@@ -99,7 +107,10 @@ fun FarmEasyNavGraph(
                     composable(Screen.Home.route) {
                         val viewModel: DashboardViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                        val alerts by remember(appContainer) { appContainer.notificationRepository.getNotifications() }
+                            .collectAsStateWithLifecycle(initialValue = emptyList())
                         DashboardScreen(
+                            unread = alerts.count { !it.isRead },
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
                             onNavigate = ::navigate
@@ -245,6 +256,8 @@ fun FarmEasyNavGraph(
                         NotificationsScreen(
                             uiState = uiState,
                             onEvent = viewModel::onEvent,
+                            onMarket = { navigate(Screen.Marketplace.route) },
+                            onWeather = { navigate(Screen.Weather.route) },
                             onNavigateBack = { navController.popBackStack() }
                         )
                     }

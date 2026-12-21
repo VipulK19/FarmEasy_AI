@@ -10,6 +10,8 @@ class PreferencesDataStore(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("farmeasy_prefs", Context.MODE_PRIVATE)
 
+    init { prefs.edit().remove("groq_api_key").apply() }
+
     private val _prefsFlow = MutableStateFlow(readPreferences())
     val preferencesFlow: Flow<UserPreferences> = _prefsFlow
 

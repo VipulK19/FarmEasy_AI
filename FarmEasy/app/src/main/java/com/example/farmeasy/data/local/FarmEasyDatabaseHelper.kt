@@ -11,9 +11,20 @@ class FarmEasyDatabaseHelper(context: Context, databaseName: String = DATABASE_N
     DATABASE_VERSION
 ) {
 
+    internal val vault = PrivateRecords(databaseName)
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        db.rawQuery("PRAGMA secure_delete=ON",null).use { check(it.moveToFirst() && it.getInt(0)==1) }
+    }
+
+    private fun protect(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE private_records(kind TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(kind,id))")
+        com.example.farmeasy.data.local.dao.migrateRecords(db,vault)
+    }
+
     companion object {
         const val DATABASE_NAME = "farmeasy_local.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
 
         // Table names
         const val TABLE_FARMS = "farms"
@@ -161,9 +172,11 @@ class FarmEasyDatabaseHelper(context: Context, databaseName: String = DATABASE_N
                 prefValue TEXT NOT NULL
             );
         """.trimIndent())
+        protect(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) db.execSQL("ALTER TABLE $TABLE_DISEASE_ANALYSIS ADD COLUMN rootCause TEXT")
+        if (oldVersion < 3) protect(db)
     }
 }

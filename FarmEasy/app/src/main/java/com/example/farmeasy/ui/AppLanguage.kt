@@ -43,6 +43,11 @@ internal fun matchesTranslation(query: String, vararg fields: String): Boolean =
 private val labels by lazy { group0() + group1() + group2() + group3() + group4() + group5() + group6() + group7() + group8() }
 
 private fun group0() = mapOf(
+    "Signed out on this phone. Server sign-out is unconfirmed." to Pair("फ़ोन पर साइन आउट हो गया। सर्वर से पुष्टि नहीं मिली।","फोनवरून साइन आउट झाले. सर्व्हरकडून पुष्टी मिळाली नाही."),
+    "Business page on Facebook" to Pair("फ़ेसबुक पर दुकान का पेज","फेसबुकवरील दुकानाचे पेज"),
+    "Search Maps for photos and reviews" to Pair("मैप्स पर फ़ोटो और राय खोजें","नकाशावर फोटो आणि अभिप्राय शोधा"),
+    "Rate this business" to Pair("इस दुकान को रेटिंग दें","या दुकानाला गुण द्या"),
+    "Could not save rating" to Pair("रेटिंग सहेजी नहीं गई","गुण नोंदवता आले नाहीत"),
     "Improve accuracy" to Pair("सटीक जगह चुनें", "अचूक ठिकाण निवडा"),
     "Pesticides" to Pair("कीटनाशक", "कीटकनाशके"),
     "Farm tools" to Pair("कृषि यंत्र", "शेती अवजारे"),

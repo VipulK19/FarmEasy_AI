@@ -103,6 +103,7 @@ data class CropDiseaseAnalysis(
 /**
  * Input parameters for soil assessment
  */
+@kotlinx.serialization.Serializable
 data class SoilParameters(
     val ph: Double, // typical 4.5 to 9.0
     val nitrogen: Double, // kg/ha (e.g. 50 - 300)
@@ -124,6 +125,7 @@ data class SoilParameters(
 /**
  * Soil fertility assessment result
  */
+@kotlinx.serialization.Serializable
 data class SoilAssessment(
     val id: String = UUID.randomUUID().toString(),
     val parameters: SoilParameters,
@@ -197,7 +199,9 @@ data class Dealer(
     val address: String = "", val phone: String = "", val hours: String = "",
     val image: String? = null, val rating: Double? = null, val reviewCount: Int? = null,
     val reviewsUrl: String? = null, val verified: Boolean = false,
-    val favourite: Boolean = false, val distanceKm: Double = 0.0, val savedId: String? = null
+    val favourite: Boolean = false, val distanceKm: Double = 0.0, val savedId: String? = null,
+    val businessPage: String? = null, val communityRating: Double? = null,
+    val votes: Int = 0, val myStars: Int? = null
 )
 
 /**
@@ -230,6 +234,7 @@ data class WeatherReport(
 /**
  * Chat message for AI Assistant
  */
+@kotlinx.serialization.Serializable
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val sender: MessageSender,

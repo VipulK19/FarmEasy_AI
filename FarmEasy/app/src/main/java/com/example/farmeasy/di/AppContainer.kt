@@ -61,7 +61,7 @@ class DefaultAppContainer(
     private val diseaseDao = DiseaseDao(dbHelper)
     private val soilDao = SoilDao(dbHelper)
     private val chatDao = ChatDao(dbHelper)
-    private val notificationDao = NotificationDao(dbHelper)
+    internal val notificationDao = NotificationDao(dbHelper)
     private val preferencesDataStore = PreferencesDataStore(context)
 
     // Remote Services
@@ -113,7 +113,7 @@ class DefaultAppContainer(
     override val weatherRepository: WeatherRepository by lazy {
         WeatherRepositoryImpl(openMeteoService,
             placeFinder,
-            context.getSharedPreferences("weather_$databaseName", Context.MODE_PRIVATE))
+            context.getSharedPreferences("weather_$databaseName", Context.MODE_PRIVATE), databaseName)
     }
 
     override val chatRepository: ChatRepository by lazy {

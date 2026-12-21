@@ -34,7 +34,7 @@ class DealerRepositoryImpl(private val auth: AuthRepositoryImpl, private val cli
     override suspend fun nearby(place: WeatherPlace, radius: Int): List<Dealer> {
         require(place.valid && radius in listOf(5,10,20,50,100))
         // PostGIS includes a 100 m margin. Apply the exact radius locally.
-        val rows = request("rpc/nearby_dealers", buildJsonObject {
+        val rows = request("rpc/nearby_dealers_v2", buildJsonObject {
             put("latitude", round(place.lat * 1000) / 1000)
             put("longitude", round(place.lng * 1000) / 1000)
             put("radius_km", radius)
@@ -45,8 +45,16 @@ class DealerRepositoryImpl(private val auth: AuthRepositoryImpl, private val cli
                 field("lat").toDouble(),field("lon").toDouble(),field("address"),field("phone"),field("hours"),
                 field("image").takeIf { it.startsWith("https://") },field("rating").toDoubleOrNull(),
                 field("review_count").toIntOrNull(),field("reviews_url").takeIf { it.startsWith("https://") },
-                field("verified").toBoolean(),field("favourite").toBoolean())
+                field("verified").toBoolean(),field("favourite").toBoolean(),
+                businessPage = field("business_page").takeIf { it.matches(Regex("https://www[.]facebook[.]com/[0-9]+/?")) },
+                communityRating = field("community_rating").toDoubleOrNull(),
+                votes = field("votes").toIntOrNull() ?: 0, myStars = field("my_stars").toIntOrNull())
         }
+    }
+
+    override suspend fun rate(id: String, stars: Int) {
+        require(stars in 1..5)
+        request("rpc/rate_dealer", buildJsonObject { put("listing", id); put("score", stars) })
     }
 
     override suspend fun favourite(id: String, save: Boolean) {

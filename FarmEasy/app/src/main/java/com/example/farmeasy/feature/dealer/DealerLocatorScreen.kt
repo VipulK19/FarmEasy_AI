@@ -47,6 +47,16 @@ internal fun view(url:String)=Intent(Intent.ACTION_VIEW,Uri.parse(url))
 @Composable fun DealerLocatorScreen(uiState:DealerUiState,onEvent:(DealerUiEvent)->Unit,onNavigateBack:()->Unit) {
     val context=LocalContext.current
     val language=LocalAppLanguage.current
+    var license by rememberSaveable { mutableStateOf(false) }
+    if(license) AlertDialog(
+        onDismissRequest={license=false},
+        title={Text("Overture Maps · Meta")},
+        text={
+            val terms=remember { context.assets.open("CDLA-Permissive-2.0.txt").bufferedReader().use { it.readText() } }
+            Text(terms,Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton={TextButton({license=false}){Text(localized("Back"))}}
+    )
     val s=uiState
     val place=s.place
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -94,6 +104,17 @@ internal fun view(url:String)=Intent(Intent.ACTION_VIEW,Uri.parse(url))
         ModalBottomSheet(onDismissRequest={selected=""}){
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)){
                 DealerCard(d,s.loading || s.saving!=null,{onEvent(DealerUiEvent.Save(d))},null)
+                Text(localized("Rate this business"),Modifier.padding(top=12.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+                    for(stars in 1..5) IconButton(
+                        onClick={onEvent(DealerUiEvent.Rate(d.id,stars))},
+                        enabled=!s.loading && s.saving==null
+                    ){
+                        Icon(if(stars<=(d.myStars ?: 0)) Icons.Default.Star else Icons.Default.StarBorder,
+                            localized("Rate this business")+" $stars / 5",tint=MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if(s.ratingFailed) Text(localized("Could not save rating"))
                 if(s.saveError)Text(localized("Could not update favourites"))
             }
         }
@@ -181,6 +202,8 @@ internal fun view(url:String)=Intent(Intent.ACTION_VIEW,Uri.parse(url))
                         val area=String.format(Locale.US,"%.3f,%.3f",place.lat,place.lng)
                         open(view("https://www.google.com/maps/search/?api=1&query="+Uri.encode("$term near $area")))
                     }){Text(localized("Find more on Google Maps")+" ↗")}
+                    Text("Overture Maps · Meta · CDLA 2.0",Modifier.clickable{license=true},
+                        style=MaterialTheme.typography.labelSmall)
                     Text("© OpenStreetMap contributors · ODbL",Modifier.clickable{open(view("https://www.openstreetmap.org/copyright"))},
                         style=MaterialTheme.typography.labelSmall)
                 }

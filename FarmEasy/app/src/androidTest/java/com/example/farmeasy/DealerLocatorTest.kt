@@ -66,6 +66,21 @@ class DealerLocatorTest {
         ui.onAllNodesWithText("Call").assertCountEquals(0)
     }
 
+    @Test fun rateFromDetails(){
+        val dealer=fixture.copy(id="overture:test",businessPage="https://www.facebook.com/123")
+        var request:DealerUiEvent.Rate?=null
+        ui.setContent {
+            DealerLocatorScreen(DealerUiState(place=centre,dealers=listOf(dealer)),{
+                if(it is DealerUiEvent.Rate)request=it
+            },{})
+        }
+        ui.onNodeWithText(dealer.name).performScrollTo().performClick()
+        ui.waitUntil(8000){ui.onAllNodesWithText("Business page on Facebook",substring=true).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithText("Search Maps for photos and reviews",substring=true).assertExists()
+        ui.onNodeWithContentDescription("Rate this business 4 / 5").performScrollTo().performClick()
+        ui.runOnIdle { check(request==DealerUiEvent.Rate(dealer.id,4)) }
+    }
+
     @Test fun deviceLocationOnly(){
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("liveDealers")=="yes")
         val runner=InstrumentationRegistry.getInstrumentation()
@@ -95,7 +110,8 @@ class DealerLocatorTest {
                 WeatherPlace("Kolhapur","","",16.705,74.243),WeatherPlace("Nashik","","",19.997,73.79))
             locations.map { city ->
                 val rows=rankDealers(api.nearby(city,50),city,50)
-                runner.sendStatus(0,Bundle().apply {putString("stream","\n${city.name} · ${rows.size} nearby\n")})
+                runner.sendStatus(0,Bundle().apply {putString("stream","\n${city.name} · ${rows.size} nearby, ${rows.count{phoneNumber(it.phone)!=null}} phones, ${rows.count{it.businessPage!=null}} pages, ${rows.count{it.image!=null}} images, ${rows.count{it.communityRating!=null || it.rating!=null}} rated\n")})
+                if(city.name!="Nashik") check(rows.any{it.businessPage!=null && phoneNumber(it.phone)!=null})
                 check(rows.isNotEmpty() && rows.zipWithNext().all{it.first.distanceKm<=it.second.distanceKm})
                 check(rows.all { it.distanceKm<=50 && it.name.isNotBlank() })
                 rows
@@ -105,7 +121,9 @@ class DealerLocatorTest {
         ui.onNodeWithText("Map").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Recenter").performScrollTo().performClick()
         ui.waitUntil(22000){ui.onAllNodesWithTag("dealer-map-tile",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
-        ui.onNodeWithContentDescription(pune.first().name).performClick()
-        ui.waitUntil(8000){ui.onAllNodesWithText(pune.first().name).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithTag("marker-"+pune.first().id).performClick()
+        val choice="choice-"+pune.first().id
+        if(ui.onAllNodesWithTag(choice).fetchSemanticsNodes().isNotEmpty())ui.onNodeWithTag(choice).performClick()
+        ui.waitUntil(8000){ui.onAllNodesWithText("Rate this business",substring=true).fetchSemanticsNodes().isNotEmpty()}
     }
 }

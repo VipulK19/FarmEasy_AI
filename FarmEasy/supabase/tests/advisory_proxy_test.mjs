@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 let handler;
 let providerCalls = 0;
+let outbound;
 let quotaMode = "allow";
 globalThis.Deno = {
   env: { get: (name) => ({
@@ -10,12 +11,13 @@ globalThis.Deno = {
   })[name] },
   serve: (callback) => { handler = callback; }
 };
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, init) => {
   if (url.includes("farmeasy_ai_budget")) {
     if (quotaMode === "unauthorized") return new Response("", { status: 401 });
     return Response.json(quotaMode === "allow" ? "reserved" : "hourly");
   }
   providerCalls++;
+  outbound = JSON.parse(init.body).messages.at(-1).content;
   return Response.json({ choices: [{ message: { content: "Test response" } }] });
 };
 
@@ -52,4 +54,28 @@ test("returns successful advisory text", async () => {
   assert.equal(result.advisory.provider, "groq");
   assert.deepEqual(Object.keys(result.advisory).sort(), ["model", "ms", "provider", "tokens"]);
   assert.equal(providerCalls, 1);
+});
+
+import { checkAdvice, redact } from "../functions/_shared/advice.ts";
+test("provider receives the question without personal contacts or private links",async()=>{
+  quotaMode="allow";
+  outbound=undefined;
+  const prompt="Tomato leaves: https://example.test/photo?key=fixture#field farmer@example.test +91 00000 00000 please help";
+  assert.equal((await handler(request({...payload,prompt}))).status,200);
+  assert.equal(outbound,"Tomato leaves: [removed] [removed] [removed] please help");
+});
+test("private URLs including their paths and query values stay out of provider prompts",()=>{
+  const question="Inspect https://example.test/farm/private-record?ref=demo and www.example.test/images/field";
+  assert.equal(redact(question),"Inspect [removed] and [removed]");
+});
+test("redaction keeps the words following a phone number readable",()=>{
+  assert.equal(redact("Ask 0000000000 about the crop"),"Ask [removed] about the crop");
+});
+test("advisory safety for all supported languages",()=>{
+  for (const [language,phrase] of [["English","Pesticide dosage"],["Hindi","कीटनाशक की मात्रा"],["Marathi","फवारणीचा डोस"]]) {
+    assert.notEqual(checkAdvice(phrase,language),phrase);
+    assert.equal(checkAdvice("Check soil moisture",language),"Check soil moisture");
+  }
+  assert.ok(!redact("contact farmer@example.org 0000000000").includes("@"));
+  assert.ok(!redact("contact 0000000000").includes("0000000000"));
 });

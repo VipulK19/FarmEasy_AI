@@ -13,6 +13,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import com.example.farmeasy.ui.LocalAppLanguage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,20 +33,41 @@ import java.util.Locale
 fun NotificationsScreen(
     uiState: NotificationUiState,
     onEvent: (NotificationUiEvent) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onMarket: () -> Unit,
+    onWeather: () -> Unit
 ) {
+    val context = LocalContext.current
+    val browser = LocalUriHandler.current
+    val language = LocalAppLanguage.current
+    fun label(en:String,hi:String,mr:String) = when(language) {
+        "Hindi" -> hi
+        "Marathi" -> mr
+        else -> en
+    }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(localized("Advisory Notifications"), fontWeight = FontWeight.Bold) },
+                title = { Text(label("Notifications","सूचनाएँ","सूचना"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        val settings = if (android.os.Build.VERSION.SDK_INT >= 26)
+                            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName)
+                        else android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:${context.packageName}"))
+                        runCatching { context.startActivity(settings) }
+                    }) { Icon(Icons.Default.Settings,label("Notification settings","सूचना सेटिंग","सूचना सेटिंग्ज")) }
                     if (uiState.notifications.isNotEmpty()) {
-                        IconButton(onClick = { onEvent(NotificationUiEvent.ClearAll) }) {
+                        IconButton(onClick = {
+                            androidx.core.app.NotificationManagerCompat.from(context).cancelAll()
+                            onEvent(NotificationUiEvent.ClearAll)
+                        }) {
                             Icon(imageVector = Icons.Default.ClearAll, contentDescription = "Clear All")
                         }
                     }
@@ -53,8 +77,8 @@ fun NotificationsScreen(
     ) { padding ->
         if (uiState.notifications.isEmpty()) {
             EmptyStateView(
-                title = "No New Alerts",
-                description = "You are all caught up with your agricultural advisory updates and weather warnings.",
+                title = localized("No New Alerts"),
+                description = label("News, orders and weather updates will appear here.","खबरें, ऑर्डर और मौसम के अपडेट यहाँ दिखेंगे।","बातम्या, ऑर्डर आणि हवामानाची माहिती येथे दिसेल."),
                 modifier = Modifier.padding(padding)
             )
         } else {
@@ -69,7 +93,16 @@ fun NotificationsScreen(
                 items(uiState.notifications, key = { it.id }) { notif ->
                     NotificationCard(
                         notification = notif,
-                        onClick = { onEvent(NotificationUiEvent.MarkAsRead(notif.id)) }
+                        onClick = {
+                            onEvent(NotificationUiEvent.MarkAsRead(notif.id))
+                            androidx.core.app.NotificationManagerCompat.from(context)
+                                .cancel(if (notif.id.startsWith("news:")) NEWS else notif.id, 73)
+                            when {
+                                notif.id.startsWith("order:") -> onMarket()
+                                notif.id.startsWith("weather:") -> onWeather()
+                                notif.id.startsWith("news:https://") -> runCatching { browser.openUri(notif.id.removePrefix("news:")) }
+                            }
+                        }
                     )
                 }
             }

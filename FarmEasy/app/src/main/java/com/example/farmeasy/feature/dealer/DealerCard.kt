@@ -36,7 +36,7 @@ internal fun dial(number:String) = Intent(Intent.ACTION_DIAL,Uri.fromParts("tel"
                 }
                 Column(Modifier.weight(1f).padding(horizontal=10.dp)){
                     Text(d.name,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-                    Text(String.format(Locale.US,"%.2f km",d.distanceKm)+" · "+if(d.verified)localized("Verified by FarmEasy") else "OpenStreetMap",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+                    Text(String.format(Locale.US,"%.2f km",d.distanceKm)+" · "+if(d.verified)localized("Verified by FarmEasy") else if(d.id.startsWith("overture:")) "Overture · Meta" else "OpenStreetMap",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                 }
                 IconToggleButton(d.favourite,{toggle()},enabled=!saving){
                     Icon(if(d.favourite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,localized("Favourites"))
@@ -46,6 +46,7 @@ internal fun dial(number:String) = Intent(Intent.ACTION_DIAL,Uri.fromParts("tel"
             if(d.address.isNotBlank())Text(d.address)
             if(d.phone.isNotBlank())Text(d.phone)
             if(d.rating!=null)Text("★ ${d.rating}"+(d.reviewCount?.let{" ($it)"} ?: ""))
+            d.communityRating?.let { Text("★ $it (${d.votes}) · FarmEasy") }
             if(d.hours.isNotBlank()){
                 val status by produceState<Boolean?>(null,d.hours) {
                     while(true){value=openNow(d.hours);delay(60000)}
@@ -53,6 +54,14 @@ internal fun dial(number:String) = Intent(Intent.ACTION_DIAL,Uri.fromParts("tel"
                 Text(when(status){true->localized("Open now")+" · ";false->localized("Closed")+" · ";null->""}+d.hours)
             }
             if(extra){
+                d.businessPage?.let { url ->
+                    TextButton({open(view(url))}) { Text(localized("Business page on Facebook")+" ↗") }
+                }
+                TextButton({
+                    val area=d.address.ifBlank { "${d.latitude},${d.longitude}" }
+                    open(view("https://www.google.com/maps/search/?api=1&query="+Uri.encode("${d.name}, $area")))
+                }) { Text(localized("Search Maps for photos and reviews")+" ↗") }
+                if(d.id.startsWith("overture:")) Text(localized("Community listing. Check details before travelling."))
                 d.reviewsUrl?.let{ url->TextButton({open(view(url))}){Text(localized("Reviews"))} }
                 if(d.id.startsWith("osm:")){
                     Text(localized("Community listing. Check details before travelling."))
