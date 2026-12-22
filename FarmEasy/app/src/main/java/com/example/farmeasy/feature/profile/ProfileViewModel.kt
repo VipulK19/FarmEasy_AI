@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ProfileUiState(
+    val loadingProfile: Boolean = true,
     val farmer: Farmer? = null,
     val preferences: UserPreferences = UserPreferences(),
     val showBackendConfigDialog: Boolean = false,
@@ -66,7 +67,7 @@ class ProfileViewModel(
             preferencesRepository.getPreferences().collect { prefs ->
                 _uiState.update {
                     it.copy(
-                        preferences = prefs,
+                        loadingProfile = false, preferences = prefs,
                         supabaseUrlInput = prefs.supabaseUrl,
                         supabaseAnonKeyInput = prefs.supabaseAnonKey,
                         groqApiKeyInput = prefs.groqApiKey

@@ -126,6 +126,7 @@ fun SoilNpkGauge(
             contentAlignment = Alignment.Center,
             modifier = Modifier.size(160.dp)
         ) {
+            val animatedScore = reveal((score / 100f).coerceIn(0f,1f))
             Canvas(modifier = Modifier.size(140.dp)) {
                 val strokeWidth = 14.dp.toPx()
                 val sweep = 240f
@@ -141,7 +142,7 @@ fun SoilNpkGauge(
                 )
 
                 // Value Arc
-                val progressSweep = (score / 100f).coerceIn(0f, 1f) * sweep
+                val progressSweep = animatedScore.value * sweep
                 val gaugeColor = when {
                     score >= 70 -> StatusSuccess
                     score >= 45 -> StatusWarning
@@ -197,6 +198,7 @@ private fun NpkBarItem(
             Text(text = localized(value), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(4.dp))
+        val animatedBar = reveal(progress)
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -209,7 +211,7 @@ private fun NpkBarItem(
             )
             drawRoundRect(
                 color = color,
-                size = Size(size.width * progress, size.height),
+                size = Size(size.width * animatedBar.value, size.height),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
             )
         }

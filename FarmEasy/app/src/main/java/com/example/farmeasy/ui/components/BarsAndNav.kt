@@ -101,7 +101,7 @@ fun FarmEasyBottomNavigation(
                             selected = selected, role = Role.Tab, onClick = { onNavigate(item.route) }
                         ), contentAlignment = Alignment.Center
                     ) {
-                        Icon(item.icon, item.label, tint = if (selected) MaterialTheme.colorScheme.primary
+                        Icon(item.icon, item.label, Modifier.selectedMotion(selected), tint = if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -123,6 +123,7 @@ fun FarmEasyBottomNavigation(
                 icon = {
                     Icon(
                         imageVector = item.icon,
+                        modifier = Modifier.selectedMotion(isSelected),
                         contentDescription = item.label
                     )
                 },

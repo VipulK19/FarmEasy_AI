@@ -2,6 +2,7 @@ package com.example.farmeasy.ui.components
 
 import com.example.farmeasy.ui.localized
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -36,7 +37,7 @@ fun PrimaryButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier
+        modifier = modifier.pressFeedback()
             .fillMaxWidth()
             .heightIn(min = 52.dp),
         enabled = enabled && !isLoading,
@@ -81,7 +82,7 @@ fun SecondaryButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier
+        modifier = modifier.pressFeedback()
             .fillMaxWidth()
             .heightIn(min = 50.dp),
         enabled = enabled,
@@ -115,7 +116,7 @@ fun RetryButton(
 ) {
     Button(
         onClick = onRetry,
-        modifier = modifier,
+        modifier = modifier.pressFeedback(),
         shape = RoundedCornerShape(Spacing.cornerRadiusSmall),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
     ) {
@@ -134,7 +135,7 @@ fun FarmEasyCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+            .then(if (onClick != null) Modifier.pressFeedback().clickable { onClick() } else Modifier),
         shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
@@ -142,7 +143,7 @@ fun FarmEasyCard(
         elevation = CardDefaults.cardElevation(defaultElevation = Spacing.cardElevation)
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.medium),
+            modifier = Modifier.animateContentSize().padding(Spacing.medium),
             content = content
         )
     }
@@ -157,7 +158,7 @@ fun WeatherCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .pressFeedback().clickable { onClick() },
         shape = RoundedCornerShape(Spacing.cornerRadiusLarge),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer

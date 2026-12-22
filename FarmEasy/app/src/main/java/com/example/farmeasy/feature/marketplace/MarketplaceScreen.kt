@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.animation.*
@@ -16,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
@@ -30,7 +33,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.farmeasy.BuildConfig
 import com.example.farmeasy.MainActivity
 @Composable internal fun Panel(content:@Composable ColumnScope.()->Unit) {
-    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
+    Card(Modifier.fillMaxWidth().animateContentSize(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
@@ -39,7 +42,7 @@ import com.example.farmeasy.MainActivity
     OutlinedTextField(value,change,label={ Text(localized(label)) },modifier=Modifier.fillMaxWidth(),singleLine=true)
 }
 @Composable internal fun Action(label:String,enabled:Boolean=true,action:()->Unit) {
-    FilledTonalButton(action,enabled=enabled,shape=RoundedCornerShape(12.dp)) { Text(localized(label)) }
+    FilledTonalButton(action,modifier=Modifier.pressFeedback(),enabled=enabled,shape=RoundedCornerShape(12.dp)) { Text(localized(label)) }
 }
 @Composable internal fun Choices(list:List<String>,current:String,change:(String)->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -166,8 +169,9 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
         page=="Cart"->"Your cart"
         else->page
     }
-    MaterialTheme(colorScheme=ShopColors){
-        if(filters)ModalBottomSheet(onDismissRequest={filters=false},containerColor=Color.White){
+    val darkShop = MaterialTheme.colorScheme.surface.luminance() < .4f
+    MaterialTheme(colorScheme=if(darkShop)MaterialTheme.colorScheme else ShopColors){
+        if(filters)ModalBottomSheet(onDismissRequest={filters=false},containerColor=MaterialTheme.colorScheme.surface){
             Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Heading("Sort and filter")
                 Choices(listOf("Nearby","Low price","High price","In stock"),sort){sort=it}
@@ -180,7 +184,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
             }
         }
         Scaffold(topBar={
-            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(if(home)listOf(Honey,Color(0xfffff6d9)) else listOf(Color.White,Color.White))).statusBarsPadding()){
+            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(if(home && darkShop)listOf(Mint,MaterialTheme.colorScheme.surface) else if(home)listOf(Color(0xffffdd77),Color(0xfffff6d9)) else listOf(MaterialTheme.colorScheme.surface,MaterialTheme.colorScheme.surface))).statusBarsPadding()){
                 Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
                     if(!home)IconButton({back()}){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back")}
                     Column(Modifier.weight(1f).clickable(enabled=browsing&&detail==""){go("Addresses")}.padding(start=6.dp)){
@@ -190,7 +194,7 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                     if(home&&d.yes("admin"))IconButton({go("Admin")}){Icon(Icons.Default.AdminPanelSettings,"Admin")}
                     if(browsing&&detail==""){
                         IconButton({go("Orders")}){Icon(Icons.AutoMirrored.Filled.ReceiptLong,"Orders")}
-                        IconButton({go("Account")},Modifier.background(Color.White,CircleShape)){Icon(Icons.Default.Person,"Account")}
+                        IconButton({go("Account")},Modifier.background(MaterialTheme.colorScheme.surface,CircleShape)){Icon(Icons.Default.Person,"Account")}
                     }else if(selectedProduct!=null)Heart(vm,selectedProduct)
                     else if(page!="Checkout")IconButton({vm.run("snapshot")},enabled=!vm.busy){Icon(Icons.Default.Refresh,"Refresh")}
                 }
@@ -212,16 +216,16 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                     }
                     if(hasFilters)TextButton({reset()}){Text(localized("Clear filters"))}
                 }
-                if(vm.busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(vm.busy && d.isNotEmpty()) LoadingOverlay()
             }
         },bottomBar={
-            Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()){
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()){
                 AnimatedVisibility(cart.isNotEmpty() && (browsing || detail!="")){
                     Button({go("Cart")},Modifier.padding(horizontal=14.dp,vertical=6.dp).fillMaxWidth(),shape=RoundedCornerShape(15.dp)){
-                        Box(Modifier.width(36.dp)){ProduceImage(cart.first().photo(),"Cart preview",36)}
+                        Box(Modifier.width(36.dp)){ProduceImage(cart.firstOrNull()?.photo().orEmpty(),"Cart preview",36)}
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)){
-                            Text(localized("Cart ($count)"),fontWeight=FontWeight.Bold)
+                            AnimatedContent(count,label="Bag count") { quantity -> Text(localized("Cart ($quantity)"),fontWeight=FontWeight.Bold) }
                             Text(localized(money(cart.sumOf{it.rate(it.num("qty"))*it.num("qty")})),fontSize=12.sp)
                         }
                         Text(localized("View cart  →"),fontWeight=FontWeight.Bold)
@@ -234,15 +238,30 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
         }){pad->
             Column(Modifier.padding(pad).fillMaxSize()){
                 if(vm.liveUpdate.isNotBlank())TextButton({go("Updates")}){Text(localized(vm.liveUpdate))}
-                if(vm.message.isNotBlank()) Text(localized(vm.message),Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold)
+                if(vm.message.isNotBlank()) Box(Modifier.padding(12.dp)) {
+                    if(vm.failed) AnimatedErrorState(localized(vm.message))
+                    else Text(localized(vm.message),Modifier.revealContent(),fontWeight=FontWeight.SemiBold)
+                }
+                if(vm.operation in listOf("pay","verify","place","sync")) Text(localized("Confirming…"),Modifier.padding(12.dp).revealContent())
                 if(d.isEmpty()){
-                    if(vm.busy)repeat(4){Shine(Modifier.fillMaxWidth().height(138.dp).padding(12.dp))}
+                    if(vm.busy) FeatureSkeleton(when {
+                        detail.isNotBlank() -> Skeleton.Product
+                        page=="Cart" -> Skeleton.Cart
+                        page=="Checkout" -> Skeleton.Checkout
+                        page.endsWith("orders",true) -> Skeleton.Orders
+                        page=="Seller"||page=="Admin" -> Skeleton.Seller
+                        page=="Account" -> Skeleton.Profile
+                        page=="Updates" -> Skeleton.Inbox
+                        else -> Skeleton.Market
+                    })
                     else Action("Retry"){vm.run("snapshot")}
-                }else Row(Modifier.fillMaxSize()){
+                }else Box(Modifier.fillMaxSize()) {
+                    val quoting = vm.operation=="quote" && page=="Cart"
+                    Row(Modifier.fillMaxSize().graphicsLayer { alpha=if(quoting)0f else 1f }){
                     if(browsing&&category!="All"&&detail==""){
-                        LazyColumn(Modifier.width(76.dp).fillMaxHeight().background(Color.White)){
+                        LazyColumn(Modifier.width(76.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface)){
                             items(listOf("All")+categories){cat->
-                                Column(Modifier.fillMaxWidth().background(if(category==cat)Mint else Color.White).clickable{choose(cat)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                Column(Modifier.fillMaxWidth().background(if(category==cat)Mint else MaterialTheme.colorScheme.surface).clickable{choose(cat)}.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally){
                                     if(cat=="All")Icon(Icons.Default.GridView,null)
                                     else ProduceImage(d.obj("categoryPhotos").str(cat).ifBlank{products.find{it.str("category")==cat}?.photo().orEmpty()},cat,50)
                                     Text(localized(cat),fontSize=11.sp,lineHeight=14.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold)
@@ -252,7 +271,8 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                     }
                     val listState=rememberLazyListState()
                     LaunchedEffect(page,detail,category,type,query,vm.orderId){listState.scrollToItem(0)}
-                    LazyColumn(Modifier.weight(1f).fillMaxHeight(),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(if(category!="All"&&browsing)8.dp else 14.dp)){
+                    val entrance = key(page,detail,category,vm.orderId) { reveal() }
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight().graphicsLayer { alpha=entrance.value; translationY=(1f-alpha)*8.dp.toPx() },state=listState,verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(if(category!="All"&&browsing)8.dp else 14.dp)){
                         when{
                             detail!="" -> if(selectedProduct==null)item{Text(localized("Listing unavailable"))} else productDetails(vm,selectedProduct,region,::open){name->go("Shop");query=name}
                             browsing -> {
@@ -294,6 +314,10 @@ internal fun catalog(data:RowData, query:String,category:String,sort:String,save
                             page=="Admin"||page=="Seller" -> manage(vm,page=="Admin"){photoId=it;photo.launch(imageOnly())}
                         }
                     }
+                    }
+                    if(quoting) Surface(Modifier.fillMaxSize().pointerInput(Unit) {
+                        awaitPointerEventScope { while(true) awaitPointerEvent().changes.forEach { it.consume() } }
+                    }) { FeatureSkeleton(Skeleton.Checkout) }
                 }
             }
         }

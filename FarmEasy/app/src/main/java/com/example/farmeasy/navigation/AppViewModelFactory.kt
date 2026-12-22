@@ -37,9 +37,7 @@ class AppViewModelFactory(
                     appContainer.authRepository,
                     appContainer.farmRepository,
                     appContainer.weatherRepository,
-                    appContainer.recommendationRepository,
-                    appContainer.diseaseRepository,
-                    appContainer.soilRepository
+                    appContainer.recommendationRepository
                 ) as T
 
             modelClass.isAssignableFrom(ChatViewModel::class.java) ->

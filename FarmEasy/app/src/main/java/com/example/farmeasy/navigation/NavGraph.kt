@@ -1,5 +1,7 @@
 package com.example.farmeasy.navigation
 
+import com.example.farmeasy.ui.components.*
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -101,7 +103,9 @@ fun FarmEasyNavGraph(
             Box(modifier = Modifier.weight(1f)) {
                 NavHost(
                     navController = navController,
-                    startDestination = Screen.Home.route
+                    startDestination = Screen.Home.route,
+                    enterTransition = { FarmMotion.enter() }, exitTransition = { FarmMotion.leave() },
+                    popEnterTransition = { FarmMotion.enter(true) }, popExitTransition = { FarmMotion.leave(true) }
                 ) {
                     // Dashboard
                     composable(Screen.Home.route) {
@@ -121,21 +125,25 @@ fun FarmEasyNavGraph(
                     composable(Screen.Chatbot.route) {
                         val viewModel: ChatViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        ChatScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent
-                        )
+                        AnimatedScreenTransition(uiState.loadingChat, Skeleton.Chat) {
+                            ChatScreen(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent
+                            )
+                        }
                     }
 
                     // Farm & Crops
                     composable(Screen.FarmList.route) {
                         val viewModel: FarmViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        FarmListScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onNavigateToAddFarm = { navController.navigate(Screen.AddEditFarm.route) }
-                        )
+                        AnimatedScreenTransition(uiState.loadingFarms, Skeleton.Farms) {
+                            FarmListScreen(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent,
+                                onNavigateToAddFarm = { navController.navigate(Screen.AddEditFarm.route) }
+                            )
+                        }
                     }
 
                     composable(Screen.AddEditFarm.route) {
@@ -181,32 +189,38 @@ fun FarmEasyNavGraph(
                     composable(Screen.Recommendations.route) {
                         val viewModel: RecommendationViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        RecommendationScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onNavigateBack = { navController.popBackStack() }
-                        )
+                        AnimatedScreenTransition(uiState.loadingAdvice, Skeleton.Advice) {
+                            RecommendationScreen(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
                     }
 
                     // Schemes
                     composable(Screen.Schemes.route) {
                         val viewModel: SchemeViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        SchemesScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onNavigateBack = { navController.popBackStack() }
-                        )
+                        AnimatedScreenTransition(uiState.loadingSchemes, Skeleton.Schemes) {
+                            SchemesScreen(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
                     }
 
                     // Loans
                     composable(Screen.Loans.route) {
                         val viewModel: SchemeViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        LoansScreen(
-                            uiState = uiState,
-                            onNavigateBack = { navController.popBackStack() }
-                        )
+                        AnimatedScreenTransition(uiState.loadingLoans, Skeleton.Loans) {
+                            LoansScreen(
+                                uiState = uiState,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
                     }
 
                     // Dealer Locator
@@ -253,24 +267,38 @@ fun FarmEasyNavGraph(
                     composable(Screen.Notifications.route) {
                         val viewModel: NotificationViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        NotificationsScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onMarket = { navigate(Screen.Marketplace.route) },
-                            onWeather = { navigate(Screen.Weather.route) },
-                            onNavigateBack = { navController.popBackStack() }
-                        )
+                        AnimatedScreenTransition(uiState.loadingInbox, Skeleton.Inbox) {
+                            NotificationsScreen(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent,
+                                onTip = { destination ->
+                                    navigate(when (destination) {
+                                        "weather" -> Screen.Weather
+                                        "scan" -> Screen.DiseaseDetection
+                                        "ask" -> Screen.Chatbot
+                                        "market" -> Screen.Marketplace
+                                        "farm" -> Screen.FarmList
+                                        else -> Screen.Home
+                                    }.route)
+                                },
+                                onMarket = { navigate(Screen.Marketplace.route) },
+                                onWeather = { navigate(Screen.Weather.route) },
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
                     }
 
                     // Profile
                     composable(Screen.Profile.route) {
                         val viewModel: ProfileViewModel = viewModel(factory = factory)
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                        ProfileScreen(
-                            uiState = uiState,
-                            onEvent = viewModel::onEvent,
-                            onLoggedOut = {}
-                        )
+                        AnimatedScreenTransition(uiState.loadingProfile, Skeleton.Profile) {
+                            ProfileScreen(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent,
+                                onLoggedOut = {}
+                            )
+                        }
                     }
                 }
             }

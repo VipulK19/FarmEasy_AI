@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.soil
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import com.example.farmeasy.ui.components.WrappingCardRow
@@ -164,7 +166,7 @@ fun SoilAssessmentScreen(
                 icon = Icons.Default.Science
             )
 
-            // Current Assessment Result Section
+            if ((uiState.isAssessing || uiState.loadingHistory) && uiState.currentAssessment == null) FeatureSkeleton(Skeleton.Soil)
             if (uiState.currentAssessment != null) {
                 Spacer(modifier = Modifier.height(24.dp))
                 SoilResultSection(
@@ -222,7 +224,7 @@ private fun SoilResultSection(
     onDismiss: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().revealContent(),
         shape = RoundedCornerShape(Spacing.cornerRadiusMedium),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)

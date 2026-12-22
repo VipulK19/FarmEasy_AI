@@ -26,7 +26,9 @@ class NavigationUiTest {
     // Requires a signed-in device and a software keyboard. No message is submitted.
     @Test fun switchFromFocusedChatWithoutBack() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("signedInUi") == "true")
-        tab("AI Advisor")
+        tab("Home")
+        awaitNode(hasText("Ask AI Kisan"))
+        ui.onNodeWithText("Ask AI Kisan").performScrollTo().performClick()
         awaitNode(hasText("Marathi"))
         ui.onNodeWithText("Marathi").assertWidthIsAtLeast(56.dp)
         ui.onNode(hasSetTextAction()).performClick()
@@ -40,7 +42,9 @@ class NavigationUiTest {
         awaitNode(hasText("Agricultural Services"))
         tab("Profile")
         awaitNode(hasText("Farmer Profile & Settings"))
-        tab("AI Advisor")
+        tab("Home")
+        awaitNode(hasText("Ask AI Kisan"))
+        ui.onNodeWithText("Ask AI Kisan").performScrollTo().performClick()
         awaitNode(hasText("AI Kisan Advisor"))
         ui.onNode(hasSetTextAction()).performClick()
         awaitNode(hasContentDescription("Hide keyboard"))

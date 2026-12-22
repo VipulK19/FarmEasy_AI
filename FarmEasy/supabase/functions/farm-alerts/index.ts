@@ -72,20 +72,30 @@ Deno.serve(async req=>{
     const configured=Deno.env.get("FCM_SERVICE_ACCOUNT_JSON");
     const account=configured?JSON.parse(configured):await vaultAccount();
     const devices:Device[]=job.devices;
-    const updates=new Set<string>();
-    if(job.news) await Promise.all([...new Set(devices.map(d=>d.lang))].map(async lang=>{
-      const changes=await Promise.allSettled(sources[lang].map(changed));
-      if(changes.some(c=>c.status==="fulfilled" && c.value)) updates.add(lang);
-    }));
-    const recipients=devices.filter(d=>!job.news || updates.has(d.lang));
+    // The device's profile language localizes labels only. Send a single sync
+    // hint per device even when several publishers update in the same interval.
+    let send = !job.news;
+    if (job.news && devices.length) {
+      const changes = await Promise.allSettled(Object.values(sources).flat().map(changed));
+      send = changes.some(result => result.status === "fulfilled" && result.value);
+    }
+    // Existing 15-minute news cron also checks the hourly reminder window.
+    // No profile fields are transmitted. Coalesce concurrent hints into one push.
+    const slots = new Map<string,string>();
+    if (job.news && devices.length) {
+      try {
+        for (const entry of await rpc("claim_farm_tips", {})) slots.set(entry.token,String(entry.slot));
+      } catch { console.warn("Reminder claim unavailable"); }
+    }
+    const recipients = send ? devices : devices.filter(d=>slots.has(d.token));
     let delivered=0;
     if(recipients.length){
       const auth=await accessToken(account);
-      const kind=job.news?"news":"market";
+      const kind=!job.news?"market":send?"news":"tip";
       for(let i=0;i<recipients.length;i+=10) await Promise.allSettled(recipients.slice(i,i+10).map(async d=>{
         const r=await fetch("https://fcm.googleapis.com/v1/projects/farmeasy-517516/messages:send",{
           method:"POST",headers:{authorization:"Bearer "+auth,"content-type":"application/json"},
-          body:JSON.stringify({message:{token:d.token,data:{kind},android:{priority:job.news?"NORMAL":"HIGH",collapse_key:kind,ttl:"3600s"}}})
+          body:JSON.stringify({message:{token:d.token,data:{kind,tip_slot:slots.get(d.token)},android:{priority:job.news?"NORMAL":"HIGH",collapse_key:kind,ttl:kind==="tip"?"1200s":"3600s"}}})
         });
         await r.body?.cancel();
         if(r.ok) delivered++;

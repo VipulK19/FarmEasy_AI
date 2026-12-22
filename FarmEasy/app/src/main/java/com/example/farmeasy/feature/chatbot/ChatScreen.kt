@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.chatbot
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.animation.core.*
@@ -256,35 +258,6 @@ fun ChatScreen(
 
 @Composable
 private fun TypingIndicatorBubble() {
-    val infiniteTransition = rememberInfiniteTransition(label = "typing_dots")
-    val dot1Alpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(600, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dot1"
-    )
-    val dot2Alpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(600, delayMillis = 200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dot2"
-    )
-    val dot3Alpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(600, delayMillis = 400, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dot3"
-    )
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -303,14 +276,13 @@ private fun TypingIndicatorBubble() {
             ) {
                 Text(
                     text = localized("AI Kisan Advisor is formulating response"),
+                    modifier = Modifier.weight(1f,fill=false),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = dot1Alpha)))
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = dot2Alpha)))
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = dot3Alpha)))
+                TypingDots()
             }
         }
     }

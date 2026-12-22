@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.foundation.layout.*
@@ -56,7 +58,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                             model=coil.request.ImageRequest.Builder(LocalContext.current).data(vm.documentUrl)
                                 .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).build(),
                             contentDescription="Your private proof",modifier=Modifier.fillMaxWidth().heightIn(max=280.dp),
-                            loading={CircularProgressIndicator()},error={Text(localized("Tap preview again to reload."))})
+                            loading={SkeletonImage(Modifier.fillMaxSize())},error={Text(localized("Tap preview again to reload."))})
                     }
                 }
                 if(waiting)Text(localized(own.str("name")+" · We’ll post the decision in Updates."))
@@ -104,7 +106,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                                 .memoryCachePolicy(coil.request.CachePolicy.DISABLED).diskCachePolicy(coil.request.CachePolicy.DISABLED).build(),
                             contentDescription="Application proof",
                             modifier=androidx.compose.ui.Modifier.fillMaxWidth(),
-                            loading={CircularProgressIndicator()},error={Text(localized("Reload document to retry."))},
+                            loading={SkeletonImage(Modifier.fillMaxSize())},error={Text(localized("Reload document to retry."))},
                             success={ val imageScope=this; Column {
                                 imageScope.SubcomposeAsyncImageContent()
                                 FilterChip(reviewed,{reviewed=!reviewed},{Text(localized(if(seller.yes("demo"))"I reviewed the sample" else "I verified this document"))})
@@ -169,7 +171,7 @@ internal fun LazyListScope.manage(vm:MarketplaceViewModel,admin:Boolean,photo:(S
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             pair.forEach{label->
                                 Surface(onClick={tab=label},modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.medium,
-                                    color=if(label==tab)Leaf else Fog,contentColor=if(label==tab)androidx.compose.ui.graphics.Color.White else Pine){
+                                    color=if(label==tab)Leaf else Fog,contentColor=if(label==tab)MaterialTheme.colorScheme.onPrimary else Pine){
                                     Text(localized(label),Modifier.padding(12.dp),fontWeight=FontWeight.SemiBold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }

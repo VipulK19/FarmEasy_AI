@@ -1,5 +1,8 @@
 package com.example.farmeasy.feature.dashboard
 
+import com.example.farmeasy.ui.components.*
+import androidx.compose.animation.animateContentSize
+
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -19,13 +22,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.farmeasy.ui.LocalAppLanguage
 import kotlinx.coroutines.*
-import java.io.File
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.SimpleDateFormat
 import java.util.*
-
-private data class NewsSnapshot(
-    val items: List<Headline>, val checked: Long, val generation: Int = 0, val failed: Boolean = false
-)
 
 @Composable
 internal fun FarmNewsSection() {
@@ -38,56 +37,46 @@ internal fun FarmNewsSection() {
         FarmFeed.MR -> mr
         else -> en
     }
-    val snapshots = remember(feed) { mutableStateMapOf<FarmFeed, NewsSnapshot>() }
-    val current = snapshots.toMap()
+    val prefs = remember(context) { context.getSharedPreferences("farmeasy_prefs", 0) }
+    var language by remember { mutableStateOf(NewsLanguage.saved(prefs.getString("news_language", null))) }
+    val snapshots by NewsCache.snapshots.collectAsStateWithLifecycle()
+    val current = snapshots.filterKeys { it in language.sources }
     val stories = remember(current) { mixNews(current.values.flatMap { it.items }) }
-    var expanded by rememberSaveable(feed) { mutableStateOf(false) }
-    var refresh by remember(feed) { mutableIntStateOf(0) }
-    val busy = feed.publishers().any { current[it]?.generation != refresh }
+    var expanded by rememberSaveable(language) { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(emptySet<FarmFeed>()) }
+    val busy = language.sources.any { it in loading || it !in current }
     val failed = current.values.any { it.failed }
     val checked = current.values.maxOfOrNull { it.checked } ?: 0L
+    val preview = language.sources.size
     val format = remember(feed) {
         SimpleDateFormat("d MMM, h:mm a", Locale.forLanguageTag("${feed.name}-IN"))
     }
-    LaunchedEffect(feed, lifecycle, refresh) {
+    LaunchedEffect(lifecycle, refresh) {
+        var requested = refresh > 0
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            for (source in feed.publishers()) launch {
-                val cache = File(context.cacheDir, "agriculture-${source.name}.rss")
-                if (source !in snapshots) {
-                    val saved = withContext(Dispatchers.IO) {
-                        runCatching { NewsSnapshot(source.parse(cache.readText()), cache.lastModified()) }.getOrNull()
-                    }
-                    if (saved != null && saved.items.isNotEmpty()) snapshots[source] = saved
-                }
+            val force = requested
+            requested = false
+            for (source in FarmFeed.entries) launch {
+                var manual = force
                 while (isActive) {
-                    val prior = snapshots[source]
-                    val age = System.currentTimeMillis() - (prior?.checked ?: 0L)
-                    if (prior != null && prior.generation == refresh && !prior.failed && age in 0L until FarmFeed.INTERVAL) {
-                        delay(FarmFeed.INTERVAL - age)
-                        continue
+                    val prior = NewsCache.snapshots.value[source]
+                    if (manual || prior == null || prior.failed ||
+                        System.currentTimeMillis() - prior.checked >= FarmFeed.INTERVAL) loading = loading + source
+                    val result = try {
+                        NewsCache.load(context.cacheDir, source, manual)
+                    } finally {
+                        loading = loading - source
                     }
-                    val items = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val xml = source.download()
-                            val fresh = source.parse(xml)
-                            check(fresh.isNotEmpty())
-                            val app = context.applicationContext as? com.example.farmeasy.FarmEasyApplication
-                            app?.auth?.getCurrentFarmer()?.value?.let { user ->
-                                if (!user.isDemoUser) runCatching {
-                                    com.example.farmeasy.feature.notifications.AlertSync.headlines(app,user,source,fresh)
-                                }
-                            }
-                            runCatching {
-                                val tmp = File.createTempFile("rss", ".tmp", context.cacheDir)
-                                try { tmp.writeText(xml); tmp.renameTo(cache) } finally { tmp.delete() }
-                            }
-                            fresh
-                        }.getOrNull()
+                    manual = false
+                    val app = context.applicationContext as? com.example.farmeasy.FarmEasyApplication
+                    app?.auth?.getCurrentFarmer()?.value?.let { user ->
+                        if (!user.isDemoUser && !result.failed) runCatching {
+                            com.example.farmeasy.feature.notifications.AlertSync.headlines(app,user,source,result.items)
+                        }
                     }
-                    snapshots[source] = if (items != null) {
-                        NewsSnapshot(items, System.currentTimeMillis(), refresh)
-                    } else NewsSnapshot(prior?.items.orEmpty(), prior?.checked ?: 0L, refresh, failed = true)
-                    delay(if (items == null) 5 * 60_000L else FarmFeed.INTERVAL)
+                    delay(if (result.failed) 300_000L else
+                        (result.checked + FarmFeed.INTERVAL - System.currentTimeMillis()).coerceIn(1000L, FarmFeed.INTERVAL))
                 }
             }
         }
@@ -100,7 +89,27 @@ internal fun FarmNewsSection() {
             Icon(Icons.Default.Refresh, label("Refresh news", "खबरें अपडेट करें", "बातम्या अपडेट करा"))
         }
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (option in NewsLanguage.entries) {
+            FilterChip(selected = language == option, onClick = {
+                language = option
+                prefs.edit().putString("news_language", option.name).apply()
+            }, label = {
+                Text(when (option) {
+                    NewsLanguage.ALL -> label("All", "सभी", "सर्व")
+                    NewsLanguage.EN -> "English"
+                    NewsLanguage.HI -> "हिन्दी"
+                    NewsLanguage.MR -> "मराठी"
+                })
+            })
+        }
+    }
+    if (language != NewsLanguage.ALL) Text(
+        label("Alerts stay on for all languages.", "सूचनाएँ सभी भाषाओं में मिलेंगी।", "सूचना सर्व भाषांमध्ये मिळतील."),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    if (busy && stories.isEmpty()) FeatureSkeleton(Skeleton.News)
+    else if (busy) LoadingOverlay()
     if ((!busy && failed) || checked > 0) {
         val status = when {
             failed && stories.isEmpty() -> label("News unavailable. Tap refresh to retry.", "खबरें नहीं मिलीं। रीफ्रेश करें।", "बातम्या मिळाल्या नाहीत. पुन्हा प्रयत्न करा.")
@@ -112,7 +121,8 @@ internal fun FarmNewsSection() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val error = label("Could not open article", "खबर नहीं खुली", "बातमी उघडता आली नाही")
-    stories.take(if (expanded) stories.size else 3).forEach { item ->
+    androidx.compose.foundation.layout.Column(Modifier.animateContentSize()) {
+    stories.take(if (expanded) stories.size else preview).forEach { item ->
         Spacer(Modifier.height(10.dp))
         Card(onClick = {
             runCatching { browser.openUri(item.link) }.onFailure {
@@ -133,7 +143,8 @@ internal fun FarmNewsSection() {
             }
         }
     }
-    if (stories.size > 3) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+    }
+    if (stories.size > preview) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
         Text(if (expanded) label("Show less", "कम दिखाएँ", "कमी दाखवा")
             else label("More news", "और खबरें", "आणखी बातम्या"))
     }

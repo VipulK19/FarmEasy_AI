@@ -23,6 +23,12 @@ internal fun RowData.obj(k:String) = get(k) as? JsonObject ?: empty
 internal fun RowData.rows(k:String) = (get(k) as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
 internal fun RowData.valuesOf(k:String) = (get(k) as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
 internal val RowData.id get() = str("id")
+// Render success only from the matched captured receipt in a server snapshot.
+internal fun RowData.showsVerifiedReceipt(payment: RowData): Boolean =
+    str("method")=="online" && payment.id.isNotBlank() && str("paid")==payment.id &&
+        payment.str("status")=="captured" && payment.str("refund").isBlank() &&
+        str("status") in setOf("confirmed","accepted","packed","shipped","ready","delivered")
+
 internal fun validPin(s:String) = s.matches(Regex("[1-9][0-9]{5}"))
 internal fun paise(s:String) = s.takeIf { it.matches(Regex("[0-9]{1,7}([.][0-9]{1,2})?")) }
     ?.toBigDecimal()?.movePointRight(2)?.longValueExact()
@@ -48,6 +54,10 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
     var quote by mutableStateOf(empty)
     var launchPayment by mutableStateOf(empty)
     var message by mutableStateOf("")
+    var operation by mutableStateOf("")
+        private set
+    var failed by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
     var coupon by mutableStateOf("")
     var pickup by mutableStateOf(false)
@@ -86,6 +96,8 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
             return
         }
         if(op!="document")documentUrl=""
+        operation=op
+        failed=false
         busy=true
         message=if(photo==null) "" else "Preparing photo…"
         viewModelScope.launch {
@@ -148,6 +160,7 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                     launchPayment=service.request(fields("op" to "pay","id" to result.id))
             } catch(e:CancellationException) { throw e }
             catch(e:Exception) {
+                failed=true
                 quote=empty
                 if(op in listOf("place","verify","abort","pay")) page="Orders" else if(page=="Checkout")page="Cart"
                 if(listingSaved && !uploaded) {
@@ -162,7 +175,7 @@ class MarketplaceViewModel(private val service:ManageMarketplaceUseCase): ViewMo
                     photo!=null -> "Photo upload could not be confirmed. Check your connection and refresh."
                     else -> "Couldn’t confirm. Refresh and check orders before retrying."
                 }
-            } finally { busy=false }
+            } finally { busy=false; operation="" }
         }
     }
 

@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.disease
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -185,6 +187,7 @@ fun DiseaseDetectionScreen(
                     .clickable(enabled = !uiState.isAnalyzing) { galleryLauncher.launch("image/*") },
                 contentAlignment = Alignment.Center
             ) {
+                var decoding by remember(uiState.photo,uiState.imageUriString) { mutableStateOf(uiState.photo != null || uiState.imageUriString != null) }
                 val preview by produceState<android.graphics.Bitmap?>(null, uiState.photo, uiState.imageUriString) {
                     value = null
                     value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -201,12 +204,14 @@ fun DiseaseDetectionScreen(
                         catch (_: SecurityException) { null }
                         catch (_: IllegalArgumentException) { null }
                     }
+                    decoding = false
                 }
                 val bitmap = preview
-                if (bitmap != null) Image(bitmap.asImageBitmap(), t("Crop photo", "फसल की तस्वीर", "पिकाचा फोटो"), Modifier.fillMaxSize())
+                if (decoding) SkeletonImage(Modifier.fillMaxSize())
+                else if (bitmap != null) Image(bitmap.asImageBitmap(), t("Crop photo", "फसल की तस्वीर", "पिकाचा फोटो"), Modifier.fillMaxSize().revealContent())
                 else Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier.padding(16.dp).revealContent()
                 ) {
                     Icon(
                         imageVector = if (uiState.imageUriString != null) Icons.Default.CheckCircle else Icons.Default.AddAPhoto,
@@ -227,6 +232,7 @@ fun DiseaseDetectionScreen(
                         color = MaterialTheme.colorScheme.outline
                     )
                 }
+                if(uiState.isAnalyzing) ScanLine()
             }
 
             if (uiState.imageUriString != null || uiState.photo != null) {
@@ -286,6 +292,7 @@ fun DiseaseDetectionScreen(
                 }
                 Text(localized(message), modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
             }
+            if (uiState.isAnalyzing && uiState.currentAnalysis == null) FeatureSkeleton(Skeleton.Scan)
             if (uiState.isAnalyzing) Text(t("Checking the photo and preparing advice…", "फोटो की जाँच और सलाह तैयार हो रही है…", "फोटो तपासून सल्ला तयार करत आहोत…"))
             if (uiState.errorMessage != null) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -349,7 +356,7 @@ fun DiseaseDetectionScreen(
                     "disease" -> t("Possible disease", "संभावित रोग", "रोगाची शक्यता")
                     else -> t("Older local result", "पुराना परिणाम", "जुना निकाल")
                 }
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth().revealContent()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val crop = crops[report.cropName.lowercase()] ?: report.cropName
                         val scene = when (report.scene) {
@@ -396,6 +403,7 @@ fun DiseaseDetectionScreen(
             }
 
             if (uiState.historyError) Text(t("Saved history unavailable", "पिछली रिपोर्ट उपलब्ध नहीं", "जुने अहवाल उपलब्ध नाहीत"))
+            if(uiState.loadingHistory && !uiState.historyError) FeatureSkeleton(Skeleton.Scan)
             if (uiState.history.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(

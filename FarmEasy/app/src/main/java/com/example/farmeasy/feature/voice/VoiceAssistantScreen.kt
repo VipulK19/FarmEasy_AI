@@ -1,5 +1,8 @@
 package com.example.farmeasy.feature.voice
 
+import com.example.farmeasy.ui.components.*
+import androidx.compose.ui.graphics.graphicsLayer
+
 import com.example.farmeasy.ui.localized
 
 import android.Manifest
@@ -121,16 +124,8 @@ fun VoiceAssistantScreen(
         )
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(700, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseScale"
-    )
+    val pulseScale = if(uiState.isListening && moving()) rememberInfiniteTransition(label="Listening")
+        .animateFloat(1f,1.20f,infiniteRepeatable(tween(740),RepeatMode.Reverse),label="Pulse") else null
 
     Scaffold(
         topBar = {
@@ -201,7 +196,7 @@ fun VoiceAssistantScreen(
                     Box(
                         modifier = Modifier
                             .size(140.dp)
-                            .scale(pulseScale)
+                            .graphicsLayer { scaleX=pulseScale?.value ?: 1f;scaleY=scaleX }
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                     )
@@ -213,7 +208,7 @@ fun VoiceAssistantScreen(
                     modifier = Modifier
                         .size(96.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = !uiState.isProcessing) {
+                        .pressFeedback().clickable(enabled = !uiState.isProcessing) {
                             if (uiState.isListening) {
                                 onEvent(VoiceUiEvent.StopListening)
                             } else {
@@ -274,7 +269,7 @@ fun VoiceAssistantScreen(
                     if (uiState.isProcessing) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            TypingDots()
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(t("Please wait…", "थोड़ा रुकें…", "थोडे थांबा…"), style = MaterialTheme.typography.bodySmall)
                         }

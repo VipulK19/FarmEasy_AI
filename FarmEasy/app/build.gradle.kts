@@ -41,6 +41,13 @@ android {
     }
 
     buildTypes {
+        // Local timing builds can replace a debug installation without losing its data.
+        // Keep release signing and distribution separate from on-device profiling.
+        create("performance") {
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
         release {
             optimization {
                 enable = true

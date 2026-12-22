@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.dealer
 
+import com.example.farmeasy.ui.components.*
+
 import android.Manifest
 import android.content.Intent
 import android.content.ActivityNotFoundException
@@ -145,7 +147,7 @@ internal fun view(url:String)=Intent(Intent.ACTION_VIEW,Uri.parse(url))
                         Icon(Icons.Default.ExpandMore,null)
                     }
                 }
-                if(s.locating||s.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(s.locating||s.loading) LoadingOverlay()
                 if((s.gps || s.locationFailed) && context.permitted(coarse) && !context.permitted(fine))TextButton({permission.launch(arrayOf(fine,coarse))}){Text(localized("Improve accuracy"))}
                 if(s.locationFailed)Text(localized("Location unavailable. Choose a village or enable location."),Modifier.padding(vertical=8.dp))
                 if(picking || (place==null&&!s.locating)){
@@ -174,7 +176,7 @@ internal fun view(url:String)=Intent(Intent.ACTION_VIEW,Uri.parse(url))
                         }
                         TextButton({byName=!byName}){Icon(Icons.AutoMirrored.Filled.Sort,null);Text(localized(if(byName)"Name" else "Nearest"))}
                         Spacer(Modifier.weight(1f))
-                        IconToggleButton(saved,{saved=it}){Icon(if(saved)Icons.Default.Favorite else Icons.Default.FavoriteBorder,localized("Favourites"))}
+                        IconToggleButton(saved,{saved=it}){Icon(if(saved)Icons.Default.Favorite else Icons.Default.FavoriteBorder,localized("Favourites"),Modifier.selectedMotion(saved))}
                     }
                     Text("${filtered.size} · "+localized(if(saved)"Favourites" else "Nearby dealers")+" · "+localized("Straight-line distance"),style=MaterialTheme.typography.labelMedium)
                     if(s.failed){
@@ -183,7 +185,8 @@ internal fun view(url:String)=Intent(Intent.ACTION_VIEW,Uri.parse(url))
                     }
                     if(s.saveError)Text(localized("Could not update favourites"),color=MaterialTheme.colorScheme.error)
                 }
-                if(map)item { key(s.loading){DealerMap(place,s.radius,filtered,s.gps){selected=it.id}} }
+                if(s.loading && s.dealers.isEmpty()) item { FeatureSkeleton(Skeleton.Dealers,map=map) }
+                else if(map)item { DealerMap(place,s.radius,filtered,s.gps){selected=it.id} }
                 if(filtered.isEmpty()&&!s.failed&&!s.loading)item {
                     Text(localized(if(saved)"No favourites in this area" else "No Dealers Found"),fontWeight=FontWeight.Bold)
                     if(s.radius<100)TextButton({onEvent(DealerUiEvent.Radius(radii.first{it>s.radius}))}){Text(localized("Search a larger area"))}

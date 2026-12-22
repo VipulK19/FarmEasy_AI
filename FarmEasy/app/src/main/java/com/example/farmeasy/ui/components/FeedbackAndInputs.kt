@@ -54,24 +54,7 @@ fun ShimmerPlaceholder(
     modifier: Modifier = Modifier,
     height: androidx.compose.ui.unit.Dp = 80.dp
 ) {
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shimmerAlpha"
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(Spacing.cornerRadiusMedium))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha))
-    )
+    SkeletonImage(modifier.fillMaxWidth().height(height))
 }
 
 @Composable
@@ -84,7 +67,7 @@ fun EmptyStateView(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier
+        modifier = modifier.revealContent()
             .fillMaxSize()
             .padding(Spacing.large),
         contentAlignment = Alignment.Center
@@ -143,7 +126,7 @@ fun ErrorStateView(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier
+        modifier = modifier.revealContent()
             .fillMaxSize()
             .padding(Spacing.large),
         contentAlignment = Alignment.Center

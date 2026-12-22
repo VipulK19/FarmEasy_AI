@@ -116,7 +116,7 @@ fun PlacePicker(
         Button(onClick = ::search, enabled = !busy && query.trim().length >= 2, modifier = Modifier.fillMaxWidth()) {
             Text(t("Find my village or city", "गाँव या शहर खोजें", "गाव किंवा शहर शोधा"))
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy) LoadingOverlay()
         if (message.isNotEmpty()) Text(localized(message))
         choices.forEach { place ->
             OutlinedButton(onClick = {

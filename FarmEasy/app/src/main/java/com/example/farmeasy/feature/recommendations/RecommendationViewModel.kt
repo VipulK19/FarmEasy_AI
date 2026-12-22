@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class RecommendationUiState(
+    val loadingAdvice: Boolean = true,
     val selectedCategory: String = "All",
     val recommendations: List<AgriculturalRecommendation> = emptyList(),
     val isRefreshing: Boolean = false
@@ -65,6 +66,6 @@ class RecommendationViewModel(
         } else {
             allRecommendations.filter { it.category.contains(category, ignoreCase = true) }
         }
-        _uiState.update { it.copy(recommendations = filtered) }
+        _uiState.update { it.copy(loadingAdvice = false, recommendations = filtered) }
     }
 }

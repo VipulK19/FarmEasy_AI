@@ -30,6 +30,7 @@ data class DiseaseUiState(
     val isAnalyzing: Boolean = false,
     val currentAnalysis: CropDiseaseAnalysis? = null,
     val analysisState: AnalysisState = AnalysisState.Idle,
+    val loadingHistory: Boolean = true,
     val history: List<CropDiseaseAnalysis> = emptyList(),
     val errorMessage: String? = null
 )
@@ -68,7 +69,7 @@ class DiseaseViewModel(
     private fun loadHistory() {
         viewModelScope.launch {
             analyzeDiseaseUseCase.getHistory().collect { list ->
-                _uiState.update { it.copy(history = list) }
+                _uiState.update { it.copy(loadingHistory = false, history = list) }
             }
         }
     }

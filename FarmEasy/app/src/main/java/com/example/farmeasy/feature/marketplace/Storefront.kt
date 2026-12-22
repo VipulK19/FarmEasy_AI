@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.animation.*
@@ -25,16 +27,16 @@ import androidx.compose.ui.unit.*
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 
-internal val Leaf=Color(0xff08783f)
-internal val Pine=Color(0xff123c2c)
-internal val Mint=Color(0xffe7f6e8)
-internal val Fog=Color(0xfff4f6f5)
-internal val Ink=Color(0xff16251e)
-internal val Muted=Color(0xff53655b)
-internal val Honey=Color(0xffffdd77)
-internal val ShopColors=lightColorScheme(primary=Leaf,onPrimary=Color.White,primaryContainer=Mint,onPrimaryContainer=Pine,
-    secondaryContainer=Mint,onSecondaryContainer=Pine,surface=Color.White,background=Fog,onSurface=Ink,onBackground=Ink,
-    surfaceVariant=Fog,onSurfaceVariant=Muted,outlineVariant=Color(0xffe0e8e2),surfaceContainer=Color.White)
+internal val Leaf:Color @Composable get()=MaterialTheme.colorScheme.primary
+internal val Pine:Color @Composable get()=MaterialTheme.colorScheme.onPrimaryContainer
+internal val Mint:Color @Composable get()=MaterialTheme.colorScheme.primaryContainer
+internal val Fog:Color @Composable get()=MaterialTheme.colorScheme.surfaceVariant
+internal val Ink:Color @Composable get()=MaterialTheme.colorScheme.onSurface
+internal val Muted:Color @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
+internal val ShopColors=lightColorScheme(primary=Color(0xff08783f),onPrimary=Color.White,
+    primaryContainer=Color(0xffe7f6e8),onPrimaryContainer=Color(0xff123c2c),secondaryContainer=Color(0xffe7f6e8),
+    surface=Color.White,background=Color(0xfff4f6f5),onSurface=Color(0xff16251e),onBackground=Color(0xff16251e),
+    surfaceVariant=Color(0xfff4f6f5),onSurfaceVariant=Color(0xff53655b),outlineVariant=Color(0xffe0e8e2),surfaceContainer=Color.White)
 internal fun Long.rupees()=money(this).removeSuffix(".00")
 internal fun RowData.photo()=valuesOf("images").firstOrNull().orEmpty()
 
@@ -43,12 +45,11 @@ internal fun RowData.photo()=valuesOf("images").firstOrNull().orEmpty()
     Text(localized(label),Modifier.padding(horizontal=8.dp,vertical=4.dp),color=Pine,fontWeight=FontWeight.SemiBold,fontSize=12.sp)
 }
 @Composable internal fun Shine(modifier:Modifier){
-    val phase by rememberInfiniteTransition(label="loading").animateFloat(0f,1f,infiniteRepeatable(tween(1000),RepeatMode.Reverse),label="pulse")
-    Box(modifier.clip(RoundedCornerShape(15.dp)).background(Color(0xffdae6de).copy(alpha=.4f+.5f*phase)))
+    SkeletonImage(modifier)
 }
 @Composable internal fun ProduceImage(path:String,label:String,height:Int=108){
     val context=LocalContext.current
-    Box(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(14.dp)).background(Color.White),contentAlignment=Alignment.Center){
+    Box(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface),contentAlignment=Alignment.Center){
         if(path.isBlank())Icon(Icons.Default.Spa,"Photo pending",tint=Leaf)
         else SubcomposeAsyncImage(
             model=remember(path){ImageRequest.Builder(context).data(imageUrl(path)).crossfade(170).build()},
@@ -61,27 +62,27 @@ internal fun RowData.photo()=valuesOf("images").firstOrNull().orEmpty()
     if(p.str("seller")==vm.data.str("uid"))return
     val n=p.num("qty")
     fun set(q:Long)=vm.run("cart",fields("id" to p.id,"qty" to q))
-    if(n==0L) OutlinedButton({set(1)},Modifier.fillMaxWidth(),enabled=!vm.busy&&p.num("available")>0,
+    if(n==0L) OutlinedButton({set(1)},Modifier.fillMaxWidth().pressFeedback(),enabled=!vm.busy&&p.num("available")>0,
         border=BorderStroke(1.dp,Leaf),shape=RoundedCornerShape(11.dp),contentPadding=PaddingValues(4.dp),
-        colors=ButtonDefaults.outlinedButtonColors(containerColor=Color(0xfff3fff2))){
+        colors=ButtonDefaults.outlinedButtonColors(containerColor=Mint)){
         Text(localized(if(p.num("available")>0)"ADD  +" else "Sold out"),fontWeight=FontWeight.ExtraBold)
     } else Row(Modifier.fillMaxWidth().background(Leaf,RoundedCornerShape(11.dp)),verticalAlignment=Alignment.CenterVertically){
-        TextButton({set(n-1)},Modifier.weight(1f),enabled=!vm.busy,contentPadding=PaddingValues(0.dp)){Text("−",color=Color.White,fontSize=21.sp)}
-        Text(n.toString(),color=Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
+        TextButton({set(n-1)},Modifier.weight(1f),enabled=!vm.busy,contentPadding=PaddingValues(0.dp)){Text("−",color=MaterialTheme.colorScheme.onPrimary,fontSize=21.sp)}
+        AnimatedContent(n,label="Cart quantity") { count -> Text(count.toString(),color=MaterialTheme.colorScheme.onPrimary,fontWeight=FontWeight.Bold,fontSize=14.sp) }
         TextButton({set(n+1)},Modifier.weight(1f),enabled=!vm.busy&&n<minOf(10000L,p.num("available")),contentPadding=PaddingValues(0.dp)){
-            Text(localized("+"),color=if(n<p.num("available"))Color.White else Color.LightGray,fontSize=21.sp)}
+            Text(localized("+"),color=if(n<p.num("available"))MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimary.copy(alpha=.5f),fontSize=21.sp)}
     }
 }
 @Composable internal fun Heart(vm:MarketplaceViewModel,p:RowData){
     val saved=p.yes("saved")
     IconButton({vm.run("wish",fields("id" to p.id,"save" to !saved))},enabled=!vm.busy){
         Icon(if(saved)Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-            if(saved)"Remove from saved" else "Save for later",Modifier.size(21.dp),tint=if(saved)Color(0xffcd3954) else Muted)
+            if(saved)"Remove from saved" else "Save for later",Modifier.size(21.dp).selectedMotion(saved),tint=if(saved)Color(0xffcd3954) else Muted)
     }
 }
 @Composable internal fun ProduceCard(vm:MarketplaceViewModel,p:RowData,modifier:Modifier,open:(String)->Unit){
     val farm=vm.data.rows("sellers").firstOrNull{it.id==p.str("seller")}
-    Surface(onClick={open(p.id)},modifier=modifier.testTag("lot-"+p.id),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,Color(0xffe4ebe6))){
+    Surface(onClick={open(p.id)},modifier=modifier.pressFeedback().testTag("lot-"+p.id),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
         Column(Modifier.padding(9.dp)){
             Box {
                 ProduceImage(p.photo(),p.str("name"),110)
@@ -124,7 +125,7 @@ internal fun LazyListScope.browse(vm:MarketplaceViewModel,list:List<RowData>,hom
                 Heading("No matching saved products.")
                 Text(localized("Open a product and choose Save for later to find it here."))
                 Action("Browse products"){vm.go("Shop")}
-            }else Text(localized("No matching products. Try a different search or filter."))
+            }else AnimatedEmptyState(localized("No matching products. Try a different search or filter."))
         }}
         return
     }
@@ -133,7 +134,7 @@ internal fun LazyListScope.browse(vm:MarketplaceViewModel,list:List<RowData>,hom
         val photos=d.obj("categoryPhotos")
         val hero=list.sortedByDescending{it.str("harvested")}.firstOrNull{it.num("bulk_price")>0 && it.num("available")>=it.num("bulk_min")}
         if(hero!=null)item{
-            Card(onClick={open(hero.id)},colors=CardDefaults.cardColors(containerColor=Color(0xff164c34),contentColor=Color.White),shape=RoundedCornerShape(22.dp)){
+            Card(onClick={open(hero.id)},modifier=Modifier.pressFeedback(),colors=CardDefaults.cardColors(containerColor=Color(0xff164c34),contentColor=Color.White),shape=RoundedCornerShape(22.dp)){
                 Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
                         Text(localized("BULK SPECIAL"),color=Color(0xffdaf792),style=MaterialTheme.typography.labelMedium)
@@ -150,7 +151,7 @@ internal fun LazyListScope.browse(vm:MarketplaceViewModel,list:List<RowData>,hom
             cats.chunked(3).forEach{row->
                 Row(Modifier.padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     row.forEach{cat->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).clickable{choose(cat)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).pressFeedback().clickable{choose(cat)}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             ProduceImage(photos.str(cat).ifEmpty{list.first{it.str("category")==cat}.valuesOf("images").firstOrNull().orEmpty()},cat,72)
                             Text(localized(cat),style=MaterialTheme.typography.labelMedium,minLines=2,textAlign=TextAlign.Center,modifier=Modifier.padding(top=5.dp))
                         }

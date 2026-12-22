@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.weather
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import com.example.farmeasy.ui.components.WrappingCardRow
@@ -71,7 +73,7 @@ fun WeatherScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (uiState.isLoading) {
                         Text(t("Getting your forecast…", "मौसम देख रहे हैं…", "हवामान शोधत आहोत…"))
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if(uiState.weather.lastUpdated == 0L) FeatureSkeleton(Skeleton.Weather) else LoadingOverlay()
                     }
                     if (uiState.errorMessage != null) {
                         Text(if (uiState.errorMessage == "choose")
@@ -101,10 +103,10 @@ fun WeatherScreen(
             if (uiState.weather.lastUpdated > 0L) {
             // Main Weather Card
             item {
-                WeatherCard(
+                Box(Modifier.revealContent()) { WeatherCard(
                     weather = uiState.weather,
                     onRefresh = { onEvent(WeatherUiEvent.Refresh) }
-                )
+                ) }
             }
 
             // Cached timestamp info

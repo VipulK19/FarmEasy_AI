@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.auth
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.foundation.Canvas
@@ -115,9 +117,9 @@ fun PhoneAuthScreen(
                 HelpPanel(localized("Signed out on this phone. Server sign-out is unconfirmed."), true)
                 TextButton(onClick = auth::dismissLogoutWarning) { Text(localized("Dismiss")) }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy) LoadingOverlay()
             when {
-                restoring -> CircularProgressIndicator()
+                restoring -> FeatureSkeleton(Skeleton.Profile)
                 identity != null -> {
                     ProfileForm(identity?.phone.orEmpty(), busy, email = identity?.email.orEmpty()) { profile ->
                         run { auth.updateProfile(profile) }
@@ -316,7 +318,8 @@ internal fun ProfileForm(phone: String, busy: Boolean, initial: Farmer? = null, 
     var locationStep by rememberSaveable { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = locationStep && !busy) { locationStep = false }
     Text(localized(if (locationStep) "Step 2 of 2" else "Step 1 of 2"), color = MaterialTheme.colorScheme.primary)
-    LinearProgressIndicator(progress = { if (locationStep) 1f else .5f }, modifier = Modifier.fillMaxWidth())
+    val completion = androidx.compose.animation.core.animateFloatAsState(if (locationStep) 1f else .5f,label="Registration")
+    LinearProgressIndicator(progress = { completion.value }, modifier = Modifier.fillMaxWidth())
     if (!locationStep) {
         Text(localized("About you"), style = MaterialTheme.typography.headlineSmall)
         Text(email.ifBlank { phone }, style = MaterialTheme.typography.bodyMedium)

@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.notifications
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import com.example.farmeasy.ui.components.WrappingCardRow
@@ -12,7 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import com.example.farmeasy.ui.LocalAppLanguage
@@ -21,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.farmeasy.domain.model.AppNotification
-import com.example.farmeasy.ui.components.EmptyStateView
 import com.example.farmeasy.ui.components.FarmEasyCard
 import com.example.farmeasy.ui.theme.Spacing
 import java.text.SimpleDateFormat
@@ -35,6 +36,7 @@ fun NotificationsScreen(
     onEvent: (NotificationUiEvent) -> Unit,
     onNavigateBack: () -> Unit,
     onMarket: () -> Unit,
+    onTip: (String) -> Unit,
     onWeather: () -> Unit
 ) {
     val context = LocalContext.current
@@ -75,14 +77,7 @@ fun NotificationsScreen(
             )
         }
     ) { padding ->
-        if (uiState.notifications.isEmpty()) {
-            EmptyStateView(
-                title = localized("No New Alerts"),
-                description = label("News, orders and weather updates will appear here.","खबरें, ऑर्डर और मौसम के अपडेट यहाँ दिखेंगे।","बातम्या, ऑर्डर आणि हवामानाची माहिती येथे दिसेल."),
-                modifier = Modifier.padding(padding)
-            )
-        } else {
-            LazyColumn(
+        LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -90,14 +85,21 @@ fun NotificationsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(vertical = 12.dp)
             ) {
+                if (uiState.notifications.isEmpty()) item {
+                    AnimatedEmptyState(localized("No New Alerts"))
+                }
                 items(uiState.notifications, key = { it.id }) { notif ->
                     NotificationCard(
                         notification = notif,
                         onClick = {
                             onEvent(NotificationUiEvent.MarkAsRead(notif.id))
                             androidx.core.app.NotificationManagerCompat.from(context)
-                                .cancel(if (notif.id.startsWith("news:")) NEWS else notif.id, 73)
+                                .cancel(alertTag(notif), 73)
                             when {
+                                notif.id.startsWith("tip:article:https://") -> runCatching {
+                                    browser.openUri(notif.id.removePrefix("tip:article:"))
+                                }
+                                notif.id.startsWith("tip:") -> onTip(notif.id.substringAfter(':').substringBefore(':'))
                                 notif.id.startsWith("order:") -> onMarket()
                                 notif.id.startsWith("weather:") -> onWeather()
                                 notif.id.startsWith("news:https://") -> runCatching { browser.openUri(notif.id.removePrefix("news:")) }
@@ -106,7 +108,6 @@ fun NotificationsScreen(
                     )
                 }
             }
-        }
     }
 }
 

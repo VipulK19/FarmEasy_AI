@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 data class ChatUiState(
+    val loadingChat: Boolean = true,
     val messages: List<ChatMessage> = emptyList(),
     val inputPrompt: String = "",
     val selectedLanguage: String = "English",
@@ -57,7 +58,7 @@ class ChatViewModel(
 
         viewModelScope.launch {
             sendChatMessageUseCase.getMessages().collect { list ->
-                _uiState.update { it.copy(messages = list) }
+                _uiState.update { it.copy(loadingChat = false, messages = list) }
             }
         }
     }

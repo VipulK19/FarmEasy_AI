@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.marketplace
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.animation.*
@@ -25,7 +27,7 @@ import androidx.compose.ui.unit.*
 
 internal fun LazyListScope.basket(vm:MarketplaceViewModel,cart:List<RowData>,selected:RowData?,open:(String)->Unit){
     if(cart.isEmpty()){
-        item {Panel{Heading("Your cart is empty.");Small("Choose fresh produce directly from a farm.");Action("Browse products"){vm.go("Shop")}}}
+        item {Panel{AnimatedEmptyState(localized("Your cart is empty."));Small("Choose fresh produce directly from a farm.");Action("Browse products"){vm.go("Shop")}}}
         return
     }
     val farm=vm.data.rows("sellers").find{it.id==cart.first().str("seller")}?:empty
@@ -142,7 +144,7 @@ internal fun LazyListScope.checkout(vm:MarketplaceViewModel){
         Choices(methods,method){method=it}
         Small(if(method=="Cash")"Test order · No cash changes hands" else "Razorpay Test Mode · No real money")
         Spacer(Modifier.height(8.dp))
-        Button({vm.run("place",fields("method" to if(method=="Cash")"cod" else "online"))},Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=!vm.busy,shape=RoundedCornerShape(14.dp)){
+        Button({vm.run("place",fields("method" to if(method=="Cash")"cod" else "online"))},Modifier.fillMaxWidth().heightIn(min=52.dp).pressFeedback(),enabled=!vm.busy,shape=RoundedCornerShape(14.dp)){
             Text(localized(if(vm.busy)"Confirming…" else (if(method=="Cash")"Place cash order" else "Pay with Razorpay")+" · "+money(q.num("total"))))
         }
     }
@@ -219,7 +221,10 @@ internal fun LazyListScope.purchases(vm:MarketplaceViewModel,orders:List<RowData
                 Timeline(o)
             }
             o.rows("payments").forEach { p->
-                Heading("Test transaction • "+p.str("status"))
+                val receipt = "Test transaction • "+p.str("status")
+                if (o.showsVerifiedReceipt(p)) {
+                    AnimatedSuccessState(localized(receipt))
+                } else Heading(receipt)
                 Text(localized(p.id+" • "+money(p.num("amount"))+" • "+p.str("at").take(10)))
                 if(p.str("refund").isNotBlank()){
                     Text(localized("Refund "+p.str("refund")+" "+p.str("refund_id")))

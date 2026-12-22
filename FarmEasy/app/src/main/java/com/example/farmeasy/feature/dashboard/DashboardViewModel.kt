@@ -4,21 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.farmeasy.domain.model.*
 import com.example.farmeasy.domain.repository.AuthRepository
-import com.example.farmeasy.domain.repository.DiseaseRepository
 import com.example.farmeasy.domain.repository.FarmRepository
 import com.example.farmeasy.domain.repository.RecommendationRepository
-import com.example.farmeasy.domain.repository.SoilRepository
 import com.example.farmeasy.domain.repository.WeatherRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class DashboardUiState(
+    val loadingFarms: Boolean = true,
+    val loadingWeather: Boolean = true,
     val farmer: Farmer? = null,
     val weather: WeatherReport = WeatherReport(lastUpdated = 0),
     val farms: List<Farm> = emptyList(),
     val recommendations: List<AgriculturalRecommendation> = emptyList(),
-    val latestDiseaseAnalysis: CropDiseaseAnalysis? = null,
-    val latestSoilAssessment: SoilAssessment? = null,
     val isRefreshing: Boolean = false,
     val isDemoMode: Boolean = true
 )
@@ -31,9 +31,7 @@ class DashboardViewModel(
     private val authRepository: AuthRepository,
     private val farmRepository: FarmRepository,
     private val weatherRepository: WeatherRepository,
-    private val recommendationRepository: RecommendationRepository,
-    private val diseaseRepository: DiseaseRepository,
-    private val soilRepository: SoilRepository
+    private val recommendationRepository: RecommendationRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -48,6 +46,7 @@ class DashboardViewModel(
             authRepository.getCurrentFarmer().collect { farmer ->
                 _uiState.update { it.copy(farmer = farmer, isDemoMode = farmer?.isDemoUser ?: true) }
                 refreshRegionWeather(farmer?.region)
+                _uiState.update { it.copy(loadingWeather = false) }
             }
         }
 
@@ -59,25 +58,13 @@ class DashboardViewModel(
 
         viewModelScope.launch {
             farmRepository.getFarms().collect { farms ->
-                _uiState.update { it.copy(farms = farms) }
+                _uiState.update { it.copy(loadingFarms = false, farms = farms) }
             }
         }
 
         viewModelScope.launch {
             recommendationRepository.getRecommendations().collect { recs ->
                 _uiState.update { it.copy(recommendations = recs) }
-            }
-        }
-
-        viewModelScope.launch {
-            diseaseRepository.getAnalysisHistory().collect { list ->
-                _uiState.update { it.copy(latestDiseaseAnalysis = list.firstOrNull()) }
-            }
-        }
-
-        viewModelScope.launch {
-            soilRepository.getAssessmentHistory().collect { list ->
-                _uiState.update { it.copy(latestSoilAssessment = list.firstOrNull()) }
             }
         }
     }
@@ -89,15 +76,21 @@ class DashboardViewModel(
     }
 
     private suspend fun refreshRegionWeather(region: RegionContext?) {
-        weatherRepository.refreshWeather(region)
+        withContext(Dispatchers.IO) {
+            weatherRepository.refreshWeather(region)
+        }
     }
 
     private fun refresh() {
+        if (_uiState.value.isRefreshing) return
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
-            refreshRegionWeather(_uiState.value.farmer?.region)
-            recommendationRepository.refreshRecommendations()
-            _uiState.update { it.copy(isRefreshing = false) }
+            try {
+                refreshRegionWeather(_uiState.value.farmer?.region)
+                recommendationRepository.refreshRecommendations()
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 }

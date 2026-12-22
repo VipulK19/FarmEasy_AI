@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.dealer
 
+import com.example.farmeasy.ui.components.*
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -13,7 +15,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.example.farmeasy.domain.model.Dealer
 import com.example.farmeasy.ui.*
 import kotlinx.coroutines.delay
@@ -27,9 +29,13 @@ internal fun dial(number:String) = Intent(Intent.ACTION_DIAL,Uri.fromParts("tel"
     val number=phoneNumber(d.phone)
     val extra=details==null
     ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large){
-        Column(Modifier.fillMaxWidth().then(if(details==null)Modifier else Modifier.clickable(onClick=details)).padding(16.dp),
+        Column(Modifier.fillMaxWidth().then(if(details==null)Modifier else Modifier.pressFeedback().clickable(onClick=details)).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
-            d.image?.let{ AsyncImage(it,d.name,Modifier.fillMaxWidth().height(if(extra)200.dp else 128.dp),contentScale=ContentScale.Crop) }
+            d.image?.let{ url ->
+                SubcomposeAsyncImage(model=url,contentDescription=d.name,
+                    modifier=Modifier.fillMaxWidth().height(if(extra)200.dp else 128.dp),
+                    loading={ SkeletonImage(Modifier.fillMaxSize()) },contentScale=ContentScale.Crop)
+            }
             Row(verticalAlignment=Alignment.CenterVertically){
                 Surface(shape=CircleShape,color=MaterialTheme.colorScheme.secondaryContainer){
                     Icon(Icons.Default.Storefront,null,Modifier.padding(10.dp))
@@ -39,7 +45,7 @@ internal fun dial(number:String) = Intent(Intent.ACTION_DIAL,Uri.fromParts("tel"
                     Text(String.format(Locale.US,"%.2f km",d.distanceKm)+" · "+if(d.verified)localized("Verified by FarmEasy") else if(d.id.startsWith("overture:")) "Overture · Meta" else "OpenStreetMap",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                 }
                 IconToggleButton(d.favourite,{toggle()},enabled=!saving){
-                    Icon(if(d.favourite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,localized("Favourites"))
+                    Icon(if(d.favourite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,localized("Favourites"),androidx.compose.ui.Modifier.selectedMotion(d.favourite))
                 }
             }
             Text(d.categories.joinToString(" · "){ translateLabel(categories[it] ?: it,language) },fontWeight=FontWeight.Medium)

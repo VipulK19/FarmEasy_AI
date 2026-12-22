@@ -62,6 +62,39 @@ class FarmNewsTest {
             original.copy(title = "CROP prices!", link = original.link + "2")), 100))
     }
 
+    @Test fun newsLanguageIsIndependentAndAllIsDefault() {
+        assertEquals(NewsLanguage.ALL, NewsLanguage.saved(null))
+        assertEquals(NewsLanguage.ALL, NewsLanguage.saved("unsupported"))
+        assertEquals(9, NewsLanguage.ALL.sources.size)
+        for (source in FarmFeed.entries) {
+            val language = NewsLanguage.of(source)
+            assertEquals(3, language.sources.size)
+            assertTrue(source in NewsLanguage.saved(language.name).sources)
+        }
+    }
+
+    @Test fun newsTrayHasOneIndependentSlotPerLanguage() {
+        val tags = FarmFeed.entries.map { source ->
+            val item = com.example.farmeasy.domain.model.AppNotification(
+                "news:https://${source.host}/story", source.publisher, "Headline", "News")
+            com.example.farmeasy.feature.notifications.alertTag(item)
+        }
+        assertEquals(setOf("farm_news-EN","farm_news-HI","farm_news-MR"),tags.toSet())
+        assertTrue(tags.groupingBy { it }.eachCount().values.all { it == 3 })
+    }
+
+    @Test fun mixedPreviewIncludesAllLanguagesAndPublishers() {
+        val now = 10000L
+        val stories = listOf(NewsLanguage.HI, NewsLanguage.MR, NewsLanguage.EN)
+            .flatMap { it.sources }.mapIndexed { i, source ->
+                Headline("Story $i", "https://${source.host}/$i", now - i, source)
+            }
+        val mixed = mixNews(stories,now)
+        assertEquals(3, mixed.take(3).map { NewsLanguage.of(it.source) }.distinct().size)
+        assertEquals(9, mixed.map { it.source }.distinct().size)
+        assertEquals(3, mixed.filter { it.source in NewsLanguage.HI.sources }.size)
+    }
+
     @Test fun downloadedPublisherSnapshotsWhenAvailable() {
         val directory = File("../build/news")
         assumeTrue(FarmFeed.values().all { File(directory, it.host + ".xml").exists() })

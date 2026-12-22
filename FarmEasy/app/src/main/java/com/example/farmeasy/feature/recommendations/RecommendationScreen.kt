@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.recommendations
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.foundation.layout.*
@@ -64,6 +66,7 @@ fun RecommendationScreen(
                 }
             }
 
+            if (uiState.isRefreshing) LoadingOverlay()
             if (uiState.recommendations.isEmpty()) {
                 EmptyStateView(
                     title = "No recommendations in this category",

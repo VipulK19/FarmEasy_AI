@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.FarmEasy" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_surface</item>
+        <item name="android:windowSplashScreenBackground">@color/launch_surface</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_sprout</item>
+    </style>
+</resources>

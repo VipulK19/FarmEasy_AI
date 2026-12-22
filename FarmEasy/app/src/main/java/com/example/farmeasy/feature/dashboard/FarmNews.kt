@@ -14,6 +14,15 @@ import javax.xml.parsers.SAXParserFactory
 
 internal data class Headline(val title: String, val link: String, val published: Long, val source: FarmFeed)
 
+internal enum class NewsLanguage(val sources: List<FarmFeed>) {
+    ALL(FarmFeed.entries), EN(FarmFeed.EN.publishers()), HI(FarmFeed.HI.publishers()), MR(FarmFeed.MR.publishers());
+
+    companion object {
+        fun saved(name: String?) = entries.find { it.name == name } ?: ALL
+        fun of(source: FarmFeed) = entries.first { it != ALL && source in it.sources }
+    }
+}
+
 // Give each recently active publisher a spot before showing additional stories.
 internal fun mixNews(items: List<Headline>, now: Long = System.currentTimeMillis()): List<Headline> {
     val seenLinks = mutableSetOf<String>()
@@ -27,7 +36,9 @@ internal fun mixNews(items: List<Headline>, now: Long = System.currentTimeMillis
             true
         }
     }
-    val leads = news.filter { now - it.published in 0..604_800_000L }.distinctBy { it.source }
+    val publishers = news.filter { now - it.published in 0..604_800_000L }.distinctBy { it.source }
+    val languages = publishers.distinctBy { NewsLanguage.of(it.source) }
+    val leads = languages + (publishers - languages)
     return (leads + (news - leads)).take(18)
 }
 

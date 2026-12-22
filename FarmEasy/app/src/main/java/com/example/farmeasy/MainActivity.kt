@@ -9,6 +9,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.farmeasy.feature.notifications.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -104,56 +107,64 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
 
         val app = application as FarmEasyApplication
 
+        // Start keystore, HTTP client and session work alongside the first frame.
+        val startup = lifecycleScope.async(Dispatchers.IO) {
+            val failed = app.auth.restore().isFailure
+            app.auth.getCurrentFarmer().value?.let { app.containerFor(it) }
+            failed
+        }
         setContent {
-            val farmer by app.auth.getCurrentFarmer().collectAsStateWithLifecycle()
             var restoring by remember { mutableStateOf(true) }
             var restoreFailed by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
-                restoreFailed = app.auth.restore().isFailure
+                restoreFailed = startup.await()
                 restoring = false
                 handleAuthCallback(intent)
             }
-            val signedIn = farmer
-            if (signedIn == null) {
-                LaunchedEffect(restoring,restoreFailed) {
-                    if (!restoring && !restoreFailed && app.auth.signedInIdentity.value == null) {
-                        AlertSync.stop(app)
-                        app.releaseContainer()
-                    }
-                }
-                val language = getSharedPreferences("farmeasy_prefs", MODE_PRIVATE).getString("app_language", null) ?: "English"
-                androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides language) {
-                FarmEasyTheme(darkTheme = isSystemInDarkTheme()) {
-                    PhoneAuthScreen(app.auth, restoring, restoreFailed, googleError, emailReturnCount, linkFailed) { uri: Uri ->
-                        googleError = null
-                        startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
-                    }
-                }
-                }
-                return@setContent
-            }
-            key(signedIn.id) {
-                val container = remember(signedIn.id) { app.containerFor(signedIn) }
-                val preferences by container.preferencesRepository.getPreferences().collectAsStateWithLifecycle(
-                    initialValue = com.example.farmeasy.domain.model.UserPreferences()
-                )
-                val useDarkTheme = preferences.isDarkMode || isSystemInDarkTheme()
-                val requestAlerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-                LaunchedEffect(signedIn.id,preferences.selectedLanguage) {
-                    if (!signedIn.isDemoUser) {
-                        val settings = getSharedPreferences("farmeasy_prefs",MODE_PRIVATE)
-                        if (android.os.Build.VERSION.SDK_INT >= 33 && !settings.getBoolean("asked_alerts",false)) {
-                            settings.edit().putBoolean("asked_alerts",true).apply()
-                            requestAlerts.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-                            AlertSync.watch(app,signedIn)
+            com.example.farmeasy.ui.components.LaunchSurface(restoring, savedInstanceState == null) {
+                val farmer by app.auth.getCurrentFarmer().collectAsStateWithLifecycle()
+                val signedIn = farmer
+                if (signedIn == null) {
+                    LaunchedEffect(restoring,restoreFailed) {
+                        if (!restoring && !restoreFailed && app.auth.signedInIdentity.value == null) {
+                            AlertSync.stop(app)
+                            app.releaseContainer()
                         }
                     }
+                    val language = getSharedPreferences("farmeasy_prefs", MODE_PRIVATE).getString("app_language", null) ?: "English"
+                    androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides language) {
+                    FarmEasyTheme(darkTheme = isSystemInDarkTheme()) {
+                        PhoneAuthScreen(app.auth, restoring, restoreFailed, googleError, emailReturnCount, linkFailed) { uri: Uri ->
+                            googleError = null
+                            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+                        }
+                    }
+                    }
+                    return@LaunchSurface
                 }
-                FarmEasyTheme(darkTheme = useDarkTheme) {
-                    androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides preferences.selectedLanguage) {
-                        FarmEasyNavGraph(appContainer = container, openInbox = inboxRequest, consumed = { inboxRequest = false })
+                key(signedIn.id) {
+                    val container = remember(signedIn.id) { app.containerFor(signedIn) }
+                    val preferences by container.preferencesRepository.getPreferences().collectAsStateWithLifecycle(
+                        initialValue = com.example.farmeasy.domain.model.UserPreferences()
+                    )
+                    val useDarkTheme = preferences.isDarkMode || isSystemInDarkTheme()
+                    val requestAlerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+                    LaunchedEffect(signedIn.id,preferences.selectedLanguage) {
+                        if (!signedIn.isDemoUser) {
+                            val settings = getSharedPreferences("farmeasy_prefs",MODE_PRIVATE)
+                            if (android.os.Build.VERSION.SDK_INT >= 33 && !settings.getBoolean("asked_alerts",false)) {
+                                settings.edit().putBoolean("asked_alerts",true).apply()
+                                requestAlerts.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                                withContext(Dispatchers.IO) { AlertSync.watch(app,signedIn) }
+                            }
+                        }
+                    }
+                    FarmEasyTheme(darkTheme = useDarkTheme) {
+                        androidx.compose.runtime.CompositionLocalProvider(com.example.farmeasy.ui.LocalAppLanguage provides preferences.selectedLanguage) {
+                            FarmEasyNavGraph(appContainer = container, openInbox = inboxRequest, consumed = { inboxRequest = false })
+                        }
                     }
                 }
             }

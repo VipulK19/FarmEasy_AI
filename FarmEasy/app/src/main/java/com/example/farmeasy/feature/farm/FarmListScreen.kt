@@ -1,5 +1,7 @@
 package com.example.farmeasy.feature.farm
 
+import com.example.farmeasy.ui.components.*
+
 import com.example.farmeasy.ui.localized
 
 import androidx.compose.foundation.layout.*
@@ -104,6 +106,7 @@ fun FarmListScreen(
                         FarmParcelCard(
                             farm = farm,
                             isSelected = farm.id == uiState.selectedFarm?.id,
+                            loadingCrops = uiState.loadingCrops,
                             crops = if (farm.id == uiState.selectedFarm?.id) uiState.cropsForSelectedFarm else emptyList(),
                             onSelect = { onEvent(FarmUiEvent.FarmSelected(farm)) },
                             onDelete = { onEvent(FarmUiEvent.ConfirmDeleteFarm(farm)) },
@@ -121,6 +124,7 @@ fun FarmListScreen(
 private fun FarmParcelCard(
     farm: Farm,
     isSelected: Boolean,
+    loadingCrops: Boolean,
     crops: List<Crop>,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
@@ -185,7 +189,9 @@ private fun FarmParcelCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            if (crops.isEmpty()) {
+            if (loadingCrops) {
+                SkeletonImage(Modifier.fillMaxWidth().height(68.dp))
+            } else if (crops.isEmpty()) {
                 Text(
                     text = localized("No active crops recorded. Tap 'Add Crop' to register a crop cycle."),
                     style = MaterialTheme.typography.bodySmall,

@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class SchemeUiState(
+    val loadingLoans: Boolean = true,
+    val loadingSchemes: Boolean = true,
     val searchQuery: String = "",
     val schemes: List<Scheme> = emptyList(),
     val loans: List<LoanInformation> = emptyList(),
@@ -49,7 +51,7 @@ class SchemeViewModel(
 
         viewModelScope.launch {
             repository.getLoans().collect { loans ->
-                _uiState.update { it.copy(loans = loans) }
+                _uiState.update { it.copy(loadingLoans = false, loans = loans) }
             }
         }
     }
@@ -66,6 +68,6 @@ class SchemeViewModel(
     }
 
     private fun filterSchemes(query: String) {
-        _uiState.update { state -> state.copy(schemes = allSchemes.filter { it.matches(query) || com.example.farmeasy.ui.matchesTranslation(query, it.title, it.category, it.access, it.benefitSummary) }) }
+        _uiState.update { state -> state.copy(loadingSchemes = false, schemes = allSchemes.filter { it.matches(query) || com.example.farmeasy.ui.matchesTranslation(query, it.title, it.category, it.access, it.benefitSummary) }) }
     }
 }

@@ -14,6 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class FarmUiState(
+    val loadingCrops: Boolean = false,
+    val loadingFarms: Boolean = true,
     val farms: List<Farm> = emptyList(),
     val selectedFarm: Farm? = null,
     val cropsForSelectedFarm: List<Crop> = emptyList(),
@@ -87,7 +89,7 @@ class FarmViewModel(
             manageFarmUseCase.getFarms().collect { farms ->
                 _uiState.update {
                     it.copy(
-                        farms = farms,
+                        loadingFarms = false, farms = farms,
                         selectedFarm = farms.firstOrNull { farm -> farm.id == it.selectedFarm?.id } ?: farms.firstOrNull()
                     )
                 }
@@ -100,11 +102,11 @@ class FarmViewModel(
         if (observedFarmId == farmId) return
         observedFarmId = farmId
         cropCollection?.cancel()
-        _uiState.update { it.copy(cropsForSelectedFarm = emptyList()) }
+        _uiState.update { it.copy(loadingCrops = farmId != null, cropsForSelectedFarm = emptyList()) }
         if (farmId == null) return
         cropCollection = viewModelScope.launch {
             manageFarmUseCase.getCrops(farmId).collect { crops ->
-                _uiState.update { it.copy(cropsForSelectedFarm = crops) }
+                _uiState.update { it.copy(loadingCrops = false, cropsForSelectedFarm = crops) }
             }
         }
     }

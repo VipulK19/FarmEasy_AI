@@ -21,6 +21,7 @@ data class SoilUiState(
     val intendedCrop: String = "Wheat",
     val isAssessing: Boolean = false,
     val currentAssessment: SoilAssessment? = null,
+    val loadingHistory: Boolean = true,
     val history: List<SoilAssessment> = emptyList(),
     val errorMessage: String? = null
 )
@@ -53,7 +54,7 @@ class SoilViewModel(
     private fun loadHistory() {
         viewModelScope.launch {
             assessSoilUseCase.getHistory().collect { list ->
-                _uiState.update { it.copy(history = list) }
+                _uiState.update { it.copy(loadingHistory = false, history = list) }
             }
         }
     }

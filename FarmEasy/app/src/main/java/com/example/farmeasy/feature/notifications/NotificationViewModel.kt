@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class NotificationUiState(
+    val loadingInbox: Boolean = true,
     val notifications: List<AppNotification> = emptyList()
 )
 
@@ -33,7 +34,7 @@ class NotificationViewModel(
     private fun loadNotifications() {
         viewModelScope.launch {
             repository.getNotifications().collect { list ->
-                _uiState.update { it.copy(notifications = list) }
+                _uiState.update { it.copy(loadingInbox = false, notifications = list) }
             }
         }
     }
