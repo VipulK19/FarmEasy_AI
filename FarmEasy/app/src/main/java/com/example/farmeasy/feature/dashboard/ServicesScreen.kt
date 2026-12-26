@@ -32,6 +32,9 @@ fun ServicesScreen(
     onNavigate: (String) -> Unit
 ) {
     val cropCareServices = listOf(
+        ServiceItem("Live Mandi Bhav", "Maharashtra market rates", Icons.Default.Store, Screen.Mandi.route),
+        ServiceItem("Smart Crop Calendar", "Plan the season and tick off tasks", Icons.Default.DateRange, Screen.Calendar.route),
+        ServiceItem("Farm Expense Tracker", "Income, costs and profit per season", Icons.Default.Payment, Screen.Expenses.route),
         ServiceItem("Crop Disease Detection", "Instant plant pathology diagnosis via leaf photos", Icons.Default.DocumentScanner, Screen.DiseaseDetection.route),
         ServiceItem("Soil Health & NPK", "Fertility scoring and tailored nutrient management", Icons.Default.Science, Screen.SoilAssessment.route),
         ServiceItem("Weather Forecast", "7-day precipitation, wind, and spray window advisories", Icons.Default.Cloud, Screen.Weather.route)

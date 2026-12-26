@@ -312,6 +312,9 @@ fun DiseaseDetectionScreen(
                                 uiState.analysisState is AnalysisState.LowConfidence -> {
                                     val result = uiState.analysisState
                                     val next = when (result.reasonCode) {
+                                        "small" -> t("Choose the original photo. This copy is too small.", "मूल फोटो चुनें। यह प्रति बहुत छोटी है।", "मूळ फोटो निवडा. ही प्रत खूप लहान आहे.")
+                                        "light" -> t("Too dark or bright. Retake in even daylight.", "रोशनी कम या बहुत तेज़ है। दिन की समान रोशनी में फिर फोटो लें।", "प्रकाश कमी किंवा खूप जास्त आहे. दिवसा समप्रकाशात पुन्हा फोटो घ्या.")
+                                        "contrast" -> t("Too little detail. Tap to focus on the affected area.", "विवरण स्पष्ट नहीं है। प्रभावित भाग पर टैप करके फोकस करें।", "तपशील स्पष्ट नाही. बाधित भागावर टॅप करून फोकस करा.")
                                         "crop_mismatch" -> t("This photo does not match the selected crop. Check your selection or show the entire plant.", "तस्वीर चुनी हुई फसल से मेल नहीं खाती। चयन जाँचें या पूरा पौधा दिखाएँ।", "फोटो निवडलेल्या पिकाशी जुळत नाही. निवड तपासा किंवा पूर्ण रोप दाखवा.")
                                         "disagreement" -> t("The checks disagree. Select the crop if known and show a clear view of the affected area.", "जाँच में अंतर है। फसल चुनें और प्रभावित भाग साफ दिखाएँ।", "तपासण्या जुळत नाहीत. पीक निवडा आणि बाधित भाग स्पष्ट दाखवा.")
                                         else -> t("Uncertain. Select the crop if known, or take a sharp close-up of the affected part.", "पहचान अनिश्चित है। फसल चुनें या प्रभावित भाग की पास से साफ तस्वीर लें।", "निदान अनिश्चित आहे. पीक निवडा किंवा बाधित भागाचा जवळून स्पष्ट फोटो घ्या.")

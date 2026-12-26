@@ -19,6 +19,7 @@ import com.example.farmeasy.feature.dashboard.*
 import com.example.farmeasy.feature.dealer.*
 import com.example.farmeasy.feature.disease.*
 import com.example.farmeasy.feature.farm.*
+import com.example.farmeasy.feature.tools.*
 import com.example.farmeasy.feature.marketplace.*
 import com.example.farmeasy.feature.notifications.*
 import com.example.farmeasy.feature.profile.*
@@ -163,6 +164,23 @@ fun FarmEasyNavGraph(
                         )
                     }
 
+                    composable(Screen.Mandi.route) { MandiScreen { navController.popBackStack() } }
+                    listOf(Screen.Calendar, Screen.Expenses).forEach { tool ->
+                        composable(tool.route) {
+                            val model: FarmViewModel = viewModel(factory = factory)
+                            val farm by model.uiState.collectAsStateWithLifecycle()
+                            val users = remember(appContainer) { appContainer.authRepository.getCurrentFarmer() }
+                            val farmer by users.collectAsStateWithLifecycle(initialValue = null)
+                            farmer?.let { user ->
+                                val owner = com.example.farmeasy.BuildConfig.SUPABASE_URL + "/" + user.id
+                                key(owner) {
+                                    SeasonScreen(owner, tool == Screen.Expenses, farm, model::onEvent) {
+                                        navController.popBackStack()
+                                    }
+                                }
+                            }
+                        }
+                    }
                     // Crop Disease Detection
                     composable(Screen.DiseaseDetection.route) {
                         val viewModel: DiseaseViewModel = viewModel(factory = factory)

@@ -142,7 +142,7 @@ class CropDiseaseClassifier(private val context: Context) {
             val resized = Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1),
                 (bitmap.height * scale).toInt().coerceAtLeast(1), true)
             val jpeg = try {
-                if (minOf(resized.width, resized.height) < 96) throw UnrecognizedCropImage()
+                if (minOf(resized.width, resized.height) < 96) throw UnrecognizedCropImage(reasonCode = "small")
                 val pixels = IntArray(resized.width * resized.height)
                 resized.getPixels(pixels, 0, resized.width, 0, 0, resized.width, resized.height)
                 var sum = 0.0
@@ -153,7 +153,8 @@ class CropDiseaseClassifier(private val context: Context) {
                     squares += luma * luma
                 }
                 val mean = sum / pixels.size
-                if (mean !in 12.0..245.0 || squares / pixels.size - mean * mean < 64) throw UnrecognizedCropImage()
+                if (mean !in 12.0..245.0) throw UnrecognizedCropImage(reasonCode = "light")
+                if (squares / pixels.size - mean * mean < 64) throw UnrecognizedCropImage(reasonCode = "contrast")
                 java.io.ByteArrayOutputStream().use {
                     check(resized.compress(Bitmap.CompressFormat.JPEG, 82, it))
                     it.toByteArray()
